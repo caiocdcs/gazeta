@@ -301,17 +301,17 @@ pub fn only_public_addresses_are_downloaded_test() {
     download.is_public,
   )
   let port = int.to_string(fake_server.start(0))
+  let get = download.page(_, allow_private: False)
   let refused = Error("the address is not a public one")
-  [
-    "http://127.0.0.1:" <> port,
-    "http://localhost:" <> port,
-    "http://2130706433:" <> port,
-    "http://0x7f.1:" <> port,
-    "http://a@127.0.0.1",
-    "http://192.168.1.1/admin",
-  ]
-  |> list.each(fn(url) {
-    assert download.page(url, allow_private: False) == refused
+  assert get("http://127.0.0.1:" <> port) == refused
+  assert get("http://a@127.0.0.1") == refused
+  assert get("http://192.168.1.1/admin") == refused
+  // Other ways to write 127.0.0.1. Some systems can't even resolve them.
+  ["localhost", "2130706433", "0x7f.1"]
+  |> list.each(fn(host) {
+    assert result.is_error(get(
+      "http://" <> host <> ":" <> port <> "/posts/1002",
+    ))
   })
   assert download.page("file:///etc/passwd", allow_private: True)
     == Error("the address is not valid")
