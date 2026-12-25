@@ -12,7 +12,7 @@ import gleam/uri
 
 const timeout_ms = 30_000
 
-const user_agent = "gazeta (self-hosted daily newspaper)"
+pub const user_agent = "gazeta (self-hosted daily newspaper)"
 
 /// The body of `url`, with `query` added to any query it already has.
 pub fn get(
@@ -26,7 +26,7 @@ pub fn get(
     [] -> req
     _ -> request.set_query(req, list.append(present, query))
   }
-  |> send(headers)
+  |> send(headers, timeout_ms)
   |> result.try(body)
 }
 
@@ -40,7 +40,24 @@ pub fn post(
   req
   |> request.set_method(http.Post)
   |> request.set_body(uri.query_to_string(form))
-  |> send([#("content-type", "application/x-www-form-urlencoded"), ..headers])
+  |> send(
+    [#("content-type", "application/x-www-form-urlencoded"), ..headers],
+    timeout_ms,
+  )
+}
+
+/// Sends JSON and gives whatever is answered.
+pub fn post_json(
+  url: String,
+  body body: String,
+  headers headers: List(#(String, String)),
+  timeout_ms timeout_ms: Int,
+) -> Result(Response(String), String) {
+  use req <- result.try(request(url))
+  req
+  |> request.set_method(http.Post)
+  |> request.set_body(body)
+  |> send([#("content-type", "application/json"), ..headers], timeout_ms)
 }
 
 /// The body of an answer that went well.
@@ -58,6 +75,7 @@ fn request(url: String) -> Result(Request(String), String) {
 fn send(
   req: Request(String),
   headers: List(#(String, String)),
+  timeout_ms: Int,
 ) -> Result(Response(String), String) {
   let req =
     list.fold([#("user-agent", user_agent), ..headers], req, fn(req, header) {

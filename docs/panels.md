@@ -67,6 +67,7 @@ Every part of an item is optional, but it needs at least one:
 | `group` | neighbours with the same group share a heading |
 | `url` | where the item leads |
 | `image` | an `https://` address, or the image itself as `data:image/png;base64,…` (JPEG, PNG, WebP or GIF) |
+| `links` | more places to read about it: `[{"title": "…", "url": "…"}]`, 20 at most |
 
 | `display` | Looks like | Good for |
 |---|---|---|

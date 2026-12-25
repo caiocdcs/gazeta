@@ -37,6 +37,11 @@ pub fn treatment(feed: Feed) -> Treatment {
   option.unwrap(feed.chosen, feed.automatic)
 }
 
+/// How a feed is treated; an error when it isn't subscribed to.
+pub fn treatment_of(feeds: List(Feed), id: String) -> Result(Treatment, Nil) {
+  list.find(feeds, fn(feed) { feed.id == id }) |> result.map(treatment)
+}
+
 /// Feeds that post less than once a day are the ones that get buried, so
 /// they come first by default.
 pub fn automatic(articles: Int, days: Int) -> Treatment {

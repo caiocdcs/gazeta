@@ -1,6 +1,7 @@
 import gazeta/config
 import gazeta/db
 import gazeta/db/migrate
+import gazeta/press
 import gazeta/rate_limit
 import gazeta/web.{type Context, Context}
 import gazeta/web/router
@@ -9,6 +10,7 @@ import gleam/http
 import gleam/list
 import gleam/option.{None}
 import gleam/string
+import gleam/time/calendar
 import simplifile
 import sqlight
 import wisp.{type Request, type Response}
@@ -43,6 +45,7 @@ pub fn context_with(
     database:,
     static_directory: "priv/static",
     limiter: limiter.data,
+    ask: press.perform(boot, database, _),
   )
 }
 
@@ -62,6 +65,11 @@ pub fn push(path: String, body: String) -> Request {
   simulate.request(http.Put, path)
   |> simulate.header("authorization", "Bearer " <> api_key)
   |> simulate.string_body(body)
+}
+
+/// A day in December 2026.
+pub fn day(number: Int) -> calendar.Date {
+  calendar.Date(2026, calendar.December, number)
 }
 
 /// Creates the account and gives its session cookie.

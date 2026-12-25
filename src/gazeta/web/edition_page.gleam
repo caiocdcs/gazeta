@@ -4,6 +4,7 @@ import gazeta/article
 import gazeta/clock
 import gazeta/config.{type Config}
 import gazeta/edition
+import gazeta/press
 import gazeta/web.{type Context}
 import gazeta/web/layout
 import gazeta/web/panel_view
@@ -36,11 +37,10 @@ pub fn day(conn: Connection, config: Config, date: Date) -> Response {
 }
 
 /// POST /publish: makes today's edition now, or makes it again.
-pub fn publish(req: Request, ctx: Context, config: Config) -> Response {
+pub fn publish(req: Request, ctx: Context) -> Response {
   use <- wisp.require_method(req, http.Post)
-  let today = clock.now(config.general.timezone).date
-  use Nil <- web.try_db(edition.make(ctx.database, config, today))
-  wisp.redirect("/")
+  ctx.ask(press.MakeEdition)
+  wisp.redirect("/status?working")
 }
 
 fn show(conn: Connection, config: Config, date: Date) -> Response {

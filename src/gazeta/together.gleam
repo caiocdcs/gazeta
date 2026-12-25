@@ -39,3 +39,13 @@ fn start(work: fn() -> a) {
     |> process.select_specific_monitor(monitor, fn(_) { Error("crashed") })
   #(pid, monitor, selector)
 }
+
+/// Like `run`, with at most `at_once` at the same time. The time allowed is
+/// for each of them.
+pub fn run_some(
+  work: List(fn() -> a),
+  at_once: Int,
+  timeout_ms: Int,
+) -> List(Result(a, String)) {
+  list.sized_chunk(work, at_once) |> list.flat_map(run(_, timeout_ms))
+}

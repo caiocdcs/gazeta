@@ -7,20 +7,17 @@ import gazeta/config.{type Config, Collected, Pushed}
 import gazeta/edition
 import gazeta/panel
 import gazeta/panel/registry
-import gazeta/settings.{
-  type Field, type Problem, type Value, ChoiceInput, Invalid, LongTextInput,
-  NumberInput, Problem, SecretInput, TextInput, TimeInput, UrlInput,
-}
-import gazeta/sync
+import gazeta/settings.{type Field, type Problem, Invalid, Problem}
 import gazeta/web.{type Context}
 import gazeta/web/layout
 import gazeta/web/panel_view
+import gazeta/web/settings_form
 import gleam/http
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/string
-import lustre/attribute.{attribute as attr, class}
+import lustre/attribute.{class}
 import lustre/element.{type Element}
 import lustre/element/html
 import sqlight.{type Connection}
@@ -158,64 +155,6 @@ pub fn remove_panel(req: Request, conn: Connection, id: String) -> Response {
   wisp.redirect("/settings")
 }
 
-pub fn reader(req: Request, conn: Connection, config: Config) -> Response {
-  let fields = settings.fields(config.reader_spec())
-  case req.method {
-    http.Post -> {
-      use form <- wisp.require_form(req)
-      case config.save_form(conn, config, ["reader"], fields, form.values) {
-        Ok(saved) -> {
-          use Nil <- web.try_db(saved)
-          wisp.redirect("/settings/reader")
-        }
-        Error(problems) ->
-          reader_page(config, problems, element.none())
-          |> web.with_status(422)
-      }
-    }
-    _ -> reader_page(config, [], element.none())
-  }
-}
-
-/// POST /settings/reader/test: signs in with the saved settings.
-pub fn test_reader(req: Request, config: Config) -> Response {
-  use <- wisp.require_method(req, http.Post)
-  let outcome = case config.reader {
-    Some(reader) -> sync.check(reader.account)
-    None -> Error("Set its address first")
-  }
-  reader_page(config, [], case outcome {
-    Ok(message) -> html.p([attribute.role("status")], [html.text(message)])
-    Error(reason) -> layout.errors([reason])
-  })
-}
-
-fn reader_page(
-  config: Config,
-  problems: List(Problem),
-  tested: Element(a),
-) -> Response {
-  let fields = settings.fields(config.reader_spec())
-  layout.page("Feed reader", config.general.title, [
-    html.p([], [
-      html.a([attribute.href("/settings")], [html.text("Settings")]),
-    ]),
-    html.h1([], [html.text("Feed reader")]),
-    html.p([], [
-      html.text(
-        "FreshRSS, Miniflux or any server with the Google Reader API. It fetches the feeds; add a news panel to see them in the edition.",
-      ),
-    ]),
-    layout.errors(list.map(problems, settings.describe)),
-    settings_form(config, "/settings/reader", ["reader"], fields),
-    html.form(
-      [attribute.method("post"), attribute.action("/settings/reader/test")],
-      [html.button([class("quiet")], [html.text("Test saved settings")])],
-    ),
-    tested,
-  ])
-}
-
 /// The fields of a declared panel; 404 when there is none.
 fn with_fields(
   config: Config,
@@ -255,16 +194,23 @@ fn index_page(
     html.h2([], [html.text("Panels")]),
     panel_list(config),
     new_panel_form(),
-    html.h2([], [html.text("Feed reader")]),
-    html.p([], [
-      html.text(case config.reader {
-        Some(_) -> "Connected. "
-        None -> "Not connected. "
+    html.h2([], [html.text("News")]),
+    html.ul([class("declared")], [
+      section("reader", "Feed reader", case config.reader {
+        Some(_) -> "connected"
+        None -> "not connected"
       }),
-      html.a([attribute.href("/settings/reader")], [html.text("Change")]),
+      section("extract", "Full articles", case config.extract.enabled {
+        True -> "on"
+        False -> "off"
+      }),
+      section("ai", "AI", case config.ai {
+        Some(_) -> "connected"
+        None -> "off"
+      }),
     ]),
     html.h2([], [html.text("General")]),
-    settings_form(config, "/settings", [], general_fields()),
+    settings_form.view(config, "/settings", [], general_fields()),
     html.h2([], [html.text("API key")]),
     api_key(config, new_key),
     case ctx.boot.proxy {
@@ -274,6 +220,13 @@ fn index_page(
           html.button([class("quiet")], [html.text("Sign out")]),
         ])
     },
+  ])
+}
+
+fn section(path: String, name: String, state: String) -> Element(a) {
+  html.li([], [
+    html.a([attribute.href("/settings/" <> path)], [html.text(name)]),
+    html.span([class("note")], [html.text(state)]),
   ])
 }
 
@@ -389,7 +342,7 @@ fn panel_page(
     ]),
     html.h1([], [html.text(id)]),
     layout.errors(list.map(problems, settings.describe)),
-    settings_form(config, action, path, fields),
+    settings_form.view(config, action, path, fields),
     html.form([attribute.method("post"), attribute.action(action <> "/test")], [
       html.button([class("quiet")], [html.text("Test saved settings")]),
     ]),
@@ -403,104 +356,4 @@ fn panel_page(
         )
     },
   ])
-}
-
-fn settings_form(
-  config: Config,
-  action: String,
-  path: List(String),
-  fields: List(Field),
-) -> Element(a) {
-  html.form(
-    [attribute.method("post"), attribute.action(action)],
-    list.append(
-      list.map(fields, fn(field) {
-        field_view(
-          field,
-          settings.get(config.all, list.append(path, [field.key]))
-            |> option.from_result,
-          config.is_locked(config, list.append(path, [field.key])),
-        )
-      }),
-      [html.button([], [html.text("Save")])],
-    ),
-  )
-}
-
-fn field_view(field: Field, value: Option(Value), locked: Bool) -> Element(a) {
-  let current = option.map(value, settings.to_text) |> option.unwrap("")
-  let is_saved_secret = field.input == SecretInput && value != None
-  let common = [
-    attribute.name(field.key),
-    attribute.disabled(locked),
-    attribute.required(field.required && !is_saved_secret),
-  ]
-  let input = fn(kind, more) {
-    html.input([
-      attribute.type_(kind),
-      attribute.value(current),
-      attribute.placeholder(field.default),
-      ..list.append(more, common)
-    ])
-  }
-  html.label([], [
-    html.text(string.replace(field.key, "_", " ") |> string.capitalise),
-    case field.input {
-      ChoiceInput(choices) -> choice(common, choices, current, field.default)
-      LongTextInput ->
-        html.textarea(
-          [attribute.rows(6), attribute.placeholder(field.default), ..common],
-          current,
-        )
-      SecretInput ->
-        html.input([
-          attribute.type_("password"),
-          attribute.autocomplete("off"),
-          attribute.placeholder(case is_saved_secret {
-            True -> "Saved; leave blank to keep it"
-            False -> ""
-          }),
-          ..common
-        ])
-      TextInput -> input("text", [])
-      UrlInput -> input("url", [])
-      NumberInput -> input("number", [attr("inputmode", "numeric")])
-      // A time input shows no placeholder.
-      TimeInput if current == "" ->
-        html.input([
-          attribute.type_("time"),
-          attribute.value(field.default),
-          ..common
-        ])
-      TimeInput -> input("time", [])
-    },
-    html.small([], [
-      html.text(field.help),
-      case locked {
-        True -> html.text(". Set in the config file or the environment.")
-        False -> element.none()
-      },
-    ]),
-  ])
-}
-
-fn choice(
-  common: List(attribute.Attribute(a)),
-  choices: List(String),
-  current: String,
-  default: String,
-) -> Element(a) {
-  let current = case current {
-    "" -> default
-    _ -> current
-  }
-  html.select(
-    common,
-    list.map(choices, fn(name) {
-      html.option(
-        [attribute.value(name), attribute.selected(name == current)],
-        name,
-      )
-    }),
-  )
 }

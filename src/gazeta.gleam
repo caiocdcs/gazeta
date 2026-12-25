@@ -81,14 +81,16 @@ fn start(
   database: String,
   priv: String,
 ) -> actor.StartResult(Supervisor) {
-  // Named, so a restarted limiter is reached through the same subject.
+  // Named, so a restarted one is reached through the same subject.
   let limiter = process.new_name("limiter")
+  let press = process.new_name("press")
   let ctx =
     web.Context(
       boot:,
       database:,
       static_directory: priv <> "/static",
       limiter: process.named_subject(limiter),
+      ask: process.send(process.named_subject(press), _),
     )
   // Nothing is signed with this secret: sessions are random tokens.
   let handler =
@@ -107,7 +109,9 @@ fn start(
   |> supervisor.add(
     supervision.worker(fn() { rate_limit.start(attempts, Some(limiter)) }),
   )
-  |> supervisor.add(supervision.worker(fn() { press.start(boot, database) }))
+  |> supervisor.add(
+    supervision.worker(fn() { press.start(boot, database, press) }),
+  )
   |> supervisor.add(server)
   |> supervisor.start
 }

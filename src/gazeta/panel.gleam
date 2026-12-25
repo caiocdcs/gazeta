@@ -4,6 +4,7 @@
 //// Panels carry data, never HTML, so they all share the page's design and
 //// none can run code in it.
 
+import gazeta/ai.{type Ai}
 import gazeta/settings.{type Spec}
 import gleam/bit_array
 import gleam/bool
@@ -48,7 +49,13 @@ pub type Item {
     group: Option(String),
     url: Option(String),
     image: Option(String),
+    /// More places to read about it.
+    links: List(Link),
   )
+}
+
+pub type Link {
+  Link(title: String, url: String)
 }
 
 /// A kind of panel: what it is called in the settings, what it needs, and how
@@ -71,6 +78,8 @@ pub type Job {
     timezone: String,
     /// For types that show what Gazeta itself stores.
     database: String,
+    /// When one is set up.
+    ai: Option(Ai),
   )
 }
 
@@ -102,6 +111,8 @@ pub const max_items = 300
 
 const max_text = 10_000
 
+const max_links = 20
+
 pub fn empty_item() -> Item {
   Item(
     title: None,
@@ -111,6 +122,7 @@ pub fn empty_item() -> Item {
     group: None,
     url: None,
     image: None,
+    links: [],
   )
 }
 
@@ -155,8 +167,19 @@ fn item_to_json(item: Item) -> Json {
       part("group", item.group),
       part("url", item.url),
       part("image", item.image),
+      case item.links {
+        [] -> []
+        links -> [#("links", json.array(links, link_to_json))]
+      },
     ]),
   )
+}
+
+fn link_to_json(link: Link) -> Json {
+  json.object([
+    #("title", json.string(link.title)),
+    #("url", json.string(link.url)),
+  ])
 }
 
 fn part(key: String, value: Option(String)) -> List(#(String, Json)) {
@@ -182,7 +205,23 @@ fn item_decoder() -> decode.Decoder(Item) {
   use group <- text_field("group")
   use url <- text_field("url")
   use image <- text_field("image")
-  decode.success(Item(title:, text:, value:, source:, group:, url:, image:))
+  use links <- decode.optional_field("links", [], decode.list(link_decoder()))
+  decode.success(Item(
+    title:,
+    text:,
+    value:,
+    source:,
+    group:,
+    url:,
+    image:,
+    links:,
+  ))
+}
+
+fn link_decoder() -> decode.Decoder(Link) {
+  use title <- decode.field("title", decode.string)
+  use url <- decode.field("url", decode.string)
+  decode.success(Link(title:, url:))
 }
 
 /// An optional text; `null` and `""` count as missing.
@@ -263,11 +302,20 @@ fn check_item(item: Item) -> Result(Nil, String) {
       |> list.any(fn(text) { string.length(option.unwrap(text, "")) > max_text }),
     Error("items: a text is longer than 10000 characters"),
   )
-  use Nil <- result.try(case item.url {
-    // An article of our own.
-    Some("/articles/" <> id) if id != "" -> Ok(Nil)
-    url -> check_link("url", url)
-  })
+  use Nil <- result.try(check_target("url", item.url))
+  use <- bool.guard(
+    list.length(item.links) > max_links,
+    Error("links: more than 20"),
+  )
+  use Nil <- result.try(
+    list.try_each(item.links, fn(link) {
+      use <- bool.guard(
+        string.trim(link.title) == "" || string.length(link.title) > 200,
+        Error("links: a title must have 1 to 200 characters"),
+      )
+      check_target("links", Some(link.url))
+    }),
+  )
   case item.image {
     None -> Ok(Nil)
     Some(image) ->
@@ -280,6 +328,14 @@ fn check_item(item: Item) -> Result(Nil, String) {
             False -> check_link("image", item.image)
           }
       }
+  }
+}
+
+/// Where an item leads: the web, or an article of our own.
+fn check_target(name: String, url: Option(String)) -> Result(Nil, String) {
+  case url {
+    Some("/articles/" <> id) if id != "" -> Ok(Nil)
+    url -> check_link(name, url)
   }
 }
 

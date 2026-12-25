@@ -6,10 +6,12 @@ finish.
 - **Everything is a panel.** Weather, a status table, last night's backups. Add your own with one `curl`.
 - **News from your feeds.** Reads from FreshRSS, Miniflux or any Google Reader API server. Blogs that post rarely come
   first, and what you read or save is marked there too.
+- **AI if you want it.** Summaries and top stories told from several feeds, with any OpenAI-compatible API, also on
+  your own machine. Every prompt is yours to change. Without it you get excerpts.
 - **Everything is a setting.** In the UI, a config file or the environment, including every address it calls.
 - **Easy to run.** One service with SQLite and nothing else.
 
-Early days: AI summaries are next.
+Early days: more built-in panels are next.
 
 ## Try it
 

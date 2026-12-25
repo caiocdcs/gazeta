@@ -1,19 +1,24 @@
-//// The news: what the feed reader got since the last edition. Feeds that
-//// post rarely come first, with excerpts; the busy ones follow by category,
-//// one line per article.
+//// The news: what the feed reader got since the last edition. With AI, the
+//// top stories of the busy feeds come first. Feeds that post rarely follow,
+//// with a summary or an excerpt, then one line for each other article.
 
 import gazeta/article.{type Article}
 import gazeta/clock
 import gazeta/db
 import gazeta/feed.{type Feed, Brief, Featured, Hidden, Latest}
 import gazeta/html
-import gazeta/panel.{type Item, type Job, type Panel, type PanelType, Item}
+import gazeta/panel.{type Item, type Job, type Panel, type PanelType, Item, Link}
 import gazeta/settings.{type Spec}
+import gazeta/story.{type Story}
 import gazeta/sync
+import gazeta/trouble
+import gleam/bool
 import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/pair
 import gleam/result
+import gleam/set
 import gleam/string
 
 type Source {
@@ -33,7 +38,7 @@ fn spec() -> Spec(Source) {
   use excerpt_length <- settings.default(
     "excerpt_length",
     settings.whole(),
-    "Characters shown of an article from a featured feed",
+    "Characters shown of an article from a featured feed that has no summary",
     "280",
   )
   settings.done(Source(excerpt_length:))
@@ -50,51 +55,48 @@ fn collect(source: Source, job: Job) -> Result(Panel, String) {
     })
     |> result.map_error(fn(error) { "database: " <> error.message }),
   )
-  case synced {
-    False -> Error("no feed reader has synced yet; see Settings, Feed reader")
-    True -> Ok(lay_out(articles, feeds, source.excerpt_length))
+  use <- bool.guard(
+    !synced,
+    Error("no feed reader has synced yet; see Settings, Feed reader"),
+  )
+  let #(featured, brief) = sort(articles, feeds)
+  let #(stories, problem) = case job.ai {
+    Some(ai) -> story.tell(ai, brief)
+    None -> #([], None)
   }
+  use Nil <- result.map(
+    db.with(job.database, trouble.note(
+      _,
+      trouble.Stories,
+      job.date,
+      option.map(problem, Error) |> option.unwrap(Ok(Nil)),
+    ))
+    |> result.map_error(fn(error) { "database: " <> error.message }),
+  )
+  lay_out(stories, featured, brief, feeds, source.excerpt_length)
 }
 
-/// Articles come newest first, and stay that way within each part.
-pub fn lay_out(
+/// The articles of featured feeds, and those that get a line or are part
+/// of a story. Both stay newest first.
+pub fn sort(
   articles: List(Article),
   feeds: List(Feed),
-  excerpt_length: Int,
-) -> Panel {
-  let featured =
-    list.flat_map(articles, fn(article) {
-      case treatment_of(article, feeds) {
-        Ok(#(_, Featured)) -> [featured(article, excerpt_length)]
-        _ -> []
-      }
-    })
-  let brief =
-    feeds
-    |> list.chunk(fn(feed) { feed.category })
-    |> list.flat_map(fn(feeds) {
-      list.filter(articles, fn(article) {
-        case treatment_of(article, feeds) {
-          Ok(#(_, Brief)) -> True
-          Ok(#(_, Latest)) -> is_newest(article, articles)
-          Ok(#(_, Featured)) | Ok(#(_, Hidden)) | Error(Nil) -> False
+) -> #(List(Article), List(Article)) {
+  list.filter_map(articles, fn(article) {
+    case feed.treatment_of(feeds, article.feed_id) {
+      Ok(Featured) -> Ok(#(True, article))
+      Ok(Brief) -> Ok(#(False, article))
+      Ok(Latest) ->
+        case is_newest(article, articles) {
+          True -> Ok(#(False, article))
+          False -> Error(Nil)
         }
-      })
-      |> list.map(brief(_, feeds))
-    })
-  let items = case list.append(featured, brief) {
-    [] -> [Item(..panel.empty_item(), text: Some("Nothing new today."))]
-    items -> cap(items)
-  }
-  panel.Panel(title: "News", display: panel.Listed, link: None, items:)
-}
-
-fn treatment_of(
-  article: Article,
-  feeds: List(Feed),
-) -> Result(#(Feed, feed.Treatment), Nil) {
-  list.find(feeds, fn(feed) { feed.id == article.feed_id })
-  |> result.map(fn(feed) { #(feed, feed.treatment(feed)) })
+      Ok(Hidden) | Error(Nil) -> Error(Nil)
+    }
+  })
+  |> list.partition(fn(entry) { entry.0 })
+  |> pair.map_first(list.map(_, pair.second))
+  |> pair.map_second(list.map(_, pair.second))
 }
 
 fn is_newest(article: Article, articles: List(Article)) -> Bool {
@@ -102,46 +104,85 @@ fn is_newest(article: Article, articles: List(Article)) -> Bool {
   == Ok(article)
 }
 
-fn featured(article: Article, excerpt_length: Int) -> Item {
-  let text =
-    html.clean(article.content, article.url)
-    |> html.to_text
-    |> html.excerpt(excerpt_length)
+pub fn lay_out(
+  stories: List(Story),
+  featured: List(Article),
+  brief: List(Article),
+  feeds: List(Feed),
+  excerpt_length: Int,
+) -> Panel {
+  let told =
+    list.flat_map(stories, fn(story) { story.articles })
+    |> list.map(fn(article) { article.id })
+    |> set.from_list
+  let rest = list.filter(brief, fn(article) { !set.contains(told, article.id) })
+  // Only worth a heading when something comes before.
+  let featured_group = case stories {
+    [] -> None
+    _ -> Some("Worth reading")
+  }
+  let featured =
+    list.map(featured, fn(article) {
+      Item(..featured_item(article, excerpt_length), group: featured_group)
+    })
+  let by_category =
+    list.chunk(feeds, fn(feed) { feed.category })
+    |> list.flat_map(fn(feeds) {
+      let ids = list.map(feeds, fn(feed) { feed.id })
+      list.filter(rest, fn(article) { list.contains(ids, article.feed_id) })
+      |> list.map(fn(article) {
+        Item(..line(article), group: Some(category_of(feeds)))
+      })
+    })
+  let items = case
+    list.flatten([list.map(stories, story_item), featured, by_category])
+  {
+    [] -> [Item(..panel.empty_item(), text: Some("Nothing new today."))]
+    items -> cap(items)
+  }
+  panel.Panel(title: "News", display: panel.Listed, link: None, items:)
+}
+
+fn category_of(feeds: List(Feed)) -> String {
+  list.first(feeds)
+  |> result.map(fn(feed) { option.unwrap(feed.category, "Other") })
+  |> result.unwrap("Other")
+}
+
+fn story_item(story: Story) -> Item {
+  let link = fn(article: Article) {
+    let title = case article.source {
+      "" -> article.headline(article)
+      source -> source
+    }
+    Link(title: string.slice(title, 0, 200), url: article.path(article.id))
+  }
+  Item(
+    ..panel.empty_item(),
+    title: Some(string.slice(story.title, 0, 200)),
+    text: Some(string.slice(story.summary, 0, 5000)),
+    links: list.map(list.take(story.articles, 20), link),
+  )
+}
+
+fn featured_item(article: Article, excerpt_length: Int) -> Item {
+  let text = case article.summary {
+    Some(summary) -> string.slice(summary, 0, 5000)
+    None -> article.text(article) |> html.excerpt(excerpt_length)
+  }
   Item(..line(article), text: case text {
     "" -> None
     _ -> Some(text)
   })
 }
 
-fn brief(article: Article, feeds: List(Feed)) -> Item {
-  let category =
-    list.first(feeds)
-    |> result.map(fn(feed) { option.unwrap(feed.category, "Other") })
-    |> result.unwrap("Other")
-  Item(..line(article), group: Some(category))
-}
-
 fn line(article: Article) -> Item {
   Item(
     ..panel.empty_item(),
-    title: Some(title(article)),
+    title: Some(article.headline(article)),
     source: Some(article.source),
     url: Some(article.path(article.id)),
   )
-}
-
-/// Some posts have no title.
-pub fn title(article: Article) -> String {
-  case string.trim(article.title) {
-    "" ->
-      case
-        html.clean(article.content, None) |> html.to_text |> html.excerpt(80)
-      {
-        "" -> "Untitled"
-        text -> text
-      }
-    title -> title
-  }
 }
 
 fn cap(items: List(Item)) -> List(Item) {

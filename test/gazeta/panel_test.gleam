@@ -14,13 +14,14 @@ pub fn a_panel_survives_json_test() {
     let made =
       Panel("T", display, Some("https://a.example"), [
         Item(
-          Some("a"),
-          Some("b"),
-          Some("c"),
-          Some("s"),
-          Some("g"),
-          Some("http://b.example"),
-          None,
+          title: Some("a"),
+          text: Some("b"),
+          value: Some("c"),
+          source: Some("s"),
+          group: Some("g"),
+          url: Some("http://b.example"),
+          image: None,
+          links: [panel.Link("l", "/articles/1")],
         ),
       ])
     assert panel.from_json(json.to_string(panel.to_json(made))) == Ok(made)
@@ -55,6 +56,17 @@ pub fn links_that_could_run_code_are_refused_test() {
       let assert Error(_) = with_item("{\"image\":\"" <> url <> "\"}")
     },
   )
+}
+
+pub fn more_links_are_checked_too_test() {
+  let assert Error("links: " <> _) =
+    with_item(
+      "{\"text\":\"a\",\"links\":[{\"title\":\"x\",\"url\":\"javascript:alert(1)\"}]}",
+    )
+  let assert Error("links: " <> _) =
+    with_item(
+      "{\"text\":\"a\",\"links\":[{\"title\":\"\",\"url\":\"https://a.example\"}]}",
+    )
 }
 
 pub fn inline_images_must_be_what_they_say_test() {

@@ -155,7 +155,7 @@ pub fn reading_an_edition_test() {
 
   let shown = page(ctx, session, "/articles/1001")
   assert string.contains(shown, "<blockquote>Cold does not kill plants")
-  assert string.contains(shown, "https://example.com/cold-frames")
+  assert string.contains(shown, "/cold-frames\"")
   assert !string.contains(shown, "alert(1)")
   assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 9 articles")
 

@@ -54,6 +54,7 @@ fn text_item(item: Item) -> Element(a) {
     heading(item),
     source(item),
     paragraphs(item.text),
+    links(item),
     maybe(item.value, fn(value) { html.p([class("value")], [html.text(value)]) }),
   ])
 }
@@ -70,7 +71,12 @@ fn list_item(item: Item) -> Element(a) {
         html.p([], [linked(item.url, [html.text(text)])]),
         source(item),
       ]
-      _, _ -> [heading(item), source(item), paragraphs(item.text)]
+      _, _ -> [
+        heading(item),
+        source(item),
+        paragraphs(item.text),
+        links(item),
+      ]
     }),
   ])
 }
@@ -81,6 +87,7 @@ fn card(item: Item) -> Element(a) {
     heading(item),
     source(item),
     paragraphs(item.text),
+    links(item),
     maybe(item.value, fn(value) { html.p([class("value")], [html.text(value)]) }),
   ])
 }
@@ -122,6 +129,19 @@ fn heading(item: Item) -> Element(a) {
   maybe(item.title, fn(title) {
     html.h3([], [linked(item.url, [html.text(title)])])
   })
+}
+
+fn links(item: Item) -> Element(a) {
+  case item.links {
+    [] -> element.none()
+    links ->
+      html.ul(
+        [class("links")],
+        list.map(links, fn(link) {
+          html.li([], [linked(Some(link.url), [html.text(link.title)])])
+        }),
+      )
+  }
 }
 
 fn source(item: Item) -> Element(a) {

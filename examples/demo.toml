@@ -4,13 +4,30 @@ data_dir = "build/demo"
 
 [settings]
 publish_at = "00:00"
-layout = ["weather", "news", "status"]
+layout = ["weather", "news", "word", "status"]
 api_key = "demo-key-for-local-use-only"
 
 [settings.reader]
 url = "http://127.0.0.1:8001/greader"
 user = "demo"
 password = "demo"
+
+[settings.extract]
+allow_private = true
+
+[settings.ai]
+url = "http://127.0.0.1:8001/ai"
+
+[settings.ai.tasks]
+summary = { model = "reader" }
+stories = { model = "editor" }
+story = { model = "writer" }
+prompt = { model = "poet" }
+
+[settings.panels.word]
+type = "prompt"
+title = "Word of the day"
+prompt = "A Spanish word that is hard to translate, with its meaning"
 
 [settings.panels.news]
 type = "news"

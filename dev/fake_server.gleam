@@ -3,6 +3,7 @@
 
 import gleam/bit_array
 import gleam/bytes_tree
+import gleam/dynamic/decode
 import gleam/erlang/process.{type Subject}
 import gleam/http/request
 import gleam/http/response
@@ -44,6 +45,11 @@ pub fn start(port: Int) -> Int {
 fn handle(req: request.Request(mist.Connection), marks: Subject(Message)) {
   case request.path_segments(req) {
     ["greader", ..path] -> reader(req, path, marks)
+    ["ai", "chat", "completions"] -> model(req)
+    ["posts", id] -> site(id)
+    ["moved"] ->
+      answer(302, "") |> response.set_header("location", "/posts/1002")
+    ["around"] -> answer(302, "") |> response.set_header("location", "/around")
     ["forecast"] -> answer(200, forecast)
     ["panel"] -> answer(200, panel)
     ["private"] ->
@@ -141,6 +147,7 @@ fn reader(
   let query = request.get_query(req) |> result.unwrap([])
   let signed_in =
     request.get_header(req, "authorization") == Ok("GoogleLogin auth=demo/1")
+  let host = request.get_header(req, "host") |> result.unwrap("")
   let now = timestamp.to_unix_seconds_and_nanoseconds(timestamp.system_time()).0
   let received = fn(post: Post) { now - post.hours * 3600 }
   let has = fn(marks, mark, post: Post) {
@@ -239,7 +246,7 @@ fn reader(
                       #(
                         "href",
                         json.string(
-                          "https://example.com/posts/" <> int.to_string(id),
+                          "http://" <> host <> "/posts/" <> int.to_string(id),
                         ),
                       ),
                     ])
@@ -298,4 +305,107 @@ fn label(name: String) -> json.Json {
 
 fn json_answer(body: json.Json) {
   answer(200, json.to_string(body))
+}
+
+// --- The articles' own site -------------------------------------------------
+
+/// What only the site has, not the feed.
+pub const only_on_site =
+  "The editor starts in nine milliseconds now, where it took almost a second before."
+
+fn site(id: String) {
+  let paragraphs = case id {
+    "1002" -> [
+      "I removed eleven plugins and nothing broke. For years I had added one whenever something annoyed me, and never asked whether it still did.",
+      only_on_site,
+      "What stayed is the file search, the formatter and a theme that does not shout. Everything else turned out to be a habit rather than a need, and habits can be changed over a quiet weekend.",
+      "If you try this, write down each removal and wait a week before the next one. You will miss fewer things than you expect, and you will know exactly which.",
+    ]
+    _ -> []
+  }
+  case paragraphs {
+    [] -> answer(404, "")
+    _ ->
+      {
+        "<!doctype html><html><head><title>A smaller editor</title></head><body><nav><a href='/'>Home</a> <a href='/about'>About</a></nav><article><h1>A smaller editor</h1>"
+        <> list.map(paragraphs, fn(text) { "<p>" <> text <> "</p>" })
+        |> string.concat
+        <> "</article><footer>Subscribe to our newsletter!</footer></body></html>"
+      }
+      |> answer(200, _)
+      |> response.set_header("content-type", "text/html; charset=utf-8")
+  }
+}
+
+// --- The language model -----------------------------------------------------
+
+/// Answers by the name of the model asked for, so a test can choose how each
+/// task goes.
+fn model(req: request.Request(mist.Connection)) {
+  let body = case mist.read_body(req, 1_000_000) {
+    Ok(req) -> bit_array.to_string(req.body) |> result.unwrap("")
+    Error(_) -> ""
+  }
+  let asked = {
+    use model <- decode.field("model", decode.string)
+    use messages <- decode.field(
+      "messages",
+      decode.list(decode.at(["content"], decode.string)),
+    )
+    decode.success(#(model, string.join(messages, "\n")))
+  }
+  let #(model, text) = json.parse(body, asked) |> result.unwrap(#("", ""))
+  let key = request.get_header(req, "authorization")
+  case model, key {
+    "locked", Ok("Bearer right") -> say("{\"summary\": \"Unlocked.\"}")
+    "locked", _ -> answer(401, "")
+    "busy", _ -> answer(429, "") |> response.set_header("retry-after", "0")
+    "confused", _ -> say("I would rather talk about something else.")
+    // Both numbers that exist and some that don't, and one used twice.
+    "editor", _ ->
+      say(
+        "<think>{hm}</think>Here you go:\n```json\n{\"stories\": [[0, 1, 99], [1], [2]]}\n```",
+      )
+    "writer", _ ->
+      say(
+        "{\"title\": \"Wires agree for once\", \"summary\": \"Two services report the same event. The numbers match, which is rare.\"}",
+      )
+    "poet", _ ->
+      case string.contains(text, "madrugada") {
+        True ->
+          say(
+            "{\"title\": \"sobremesa\", \"text\": \"The talk after a meal.\"}",
+          )
+        False ->
+          say(
+            "{\"title\": \"madrugada\", \"text\": \"The hours before dawn.\"}",
+          )
+      }
+    "reader", _ ->
+      case string.contains(text, only_on_site) {
+        True ->
+          say(
+            "{\"summary\": \"Without eleven plugins the editor starts in nine milliseconds.\"}",
+          )
+        False ->
+          say(
+            "{\"summary\": \"What an early frost spares: brassicas, but not basil.\"}",
+          )
+      }
+    _, _ -> answer(404, "")
+  }
+}
+
+fn say(text: String) {
+  json.object([
+    #(
+      "choices",
+      json.preprocessed_array([
+        json.object([
+          #("message", json.object([#("content", json.string(text))])),
+        ]),
+      ]),
+    ),
+  ])
+  |> json_answer
 }

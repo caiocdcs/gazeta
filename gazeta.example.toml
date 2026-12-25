@@ -40,6 +40,36 @@ public_url = "http://localhost:8000"
 # password = "..."               # better: GAZETA_SETTINGS__READER__PASSWORD
 # sync_minutes = 15
 
+# --- Full articles --------------------------------------------------------
+# Many feeds have only the start of an article; the rest comes from its site.
+
+[settings.extract]
+# enabled = true
+# min_chars = 1500               # a longer feed text counts as the whole article
+# allow_private = false          # also fetch from private addresses
+
+# --- AI -------------------------------------------------------------------
+# Any OpenAI-compatible API. Without a url there is no AI: articles show an
+# excerpt and there are no top stories.
+
+# [settings.ai]
+# url = "http://localhost:11434/v1"
+# api_key = "..."                # better: GAZETA_SETTINGS__AI__API_KEY
+# model = "large-model"
+# max_parallel = 2
+# timeout_secs = 120
+# language = "source"            # that of the articles; or "English", "Português", ...
+# extra_body = { }               # added to every request, for your provider's options
+
+# Each task can have its own prompt, model, extra_body, and url with api_key:
+#   summary                      # sums up one article
+#   stories                      # picks the top stories
+#   story                        # writes one story
+#   prompt                       # answers the prompt panels
+# [settings.ai.tasks.summary]
+# model = "small-model"
+# prompt = "..."
+
 # --- Panels ---------------------------------------------------------------
 # One table per panel; its id is yours to choose. Every panel takes:
 #   type                         # what makes it, see below
@@ -60,6 +90,13 @@ public_url = "http://localhost:8000"
 # [settings.panels.news]
 # type = "news"
 # excerpt_length = 280
+
+# What the AI answers to a prompt. It sees its earlier answers, to say
+# something new every day.
+# [settings.panels.word]
+# type = "prompt"
+# title = "Word of the day"
+# prompt = "A useful Spanish word, with its meaning and one example"
 
 # Fetches the panel's JSON (docs/panels.md) from an address.
 # [settings.panels.status]

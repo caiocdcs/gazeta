@@ -21,6 +21,9 @@
         # esqlite builds its SQLite NIF with the `pc` rebar3 plugin.
         rebar3 = pkgs.rebar3WithPlugins { globalPlugins = [ pkgs.beamPackages.pc ]; };
 
+        # Finds the article in a web page.
+        trafilatura = pkgs.python3Packages.trafilatura;
+
         # Gleam dependencies, fetched from Hex by the checksums in
         # manifest.toml, so the build needs no network.
         manifest = builtins.fromTOML (builtins.readFile ./manifest.toml);
@@ -60,6 +63,8 @@
             pkgs.gleam
             erlang
             rebar3
+            # Run by the tests.
+            trafilatura
           ];
           configurePhase = ''
             runHook preConfigure
@@ -96,7 +101,7 @@
               cp -r build/erlang-shipment $out/lib/gazeta
               makeWrapper $out/lib/gazeta/entrypoint.sh $out/bin/gazeta \
                 --add-flags run \
-                --prefix PATH : ${lib.makeBinPath [ erlang ]}
+                --prefix PATH : ${lib.makeBinPath [ erlang trafilatura ]}
               runHook postInstall
             '';
             meta = {
@@ -130,6 +135,7 @@
             just
             watchexec
             sqlite
+            trafilatura
           ];
         };
 

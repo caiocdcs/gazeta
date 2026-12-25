@@ -30,8 +30,9 @@ pub type State {
   Failed(reason: String)
 }
 
-/// Longest wait for one panel.
-const panel_timeout_ms = 180_000
+/// Longest wait for one panel. Telling the top stories takes minutes with a
+/// slow model.
+const panel_timeout_ms = 1_200_000
 
 // --- Making -----------------------------------------------------------------
 
@@ -44,18 +45,41 @@ pub fn make(
   use Nil <- result.try(
     db.with(database, article.assign(_, date, clock.unix_now())),
   )
+  use Nil <- result.try(collect(database, config, date, config.panels(config)))
+  use conn <- db.with(database)
+  publish(conn, date)
+}
+
+/// Makes the panels of one type again, in an edition that is out.
+pub fn remake(
+  database: String,
+  config: Config,
+  date: Date,
+  kind: String,
+) -> Result(Nil, sqlight.Error) {
+  config.panels(config)
+  |> list.filter(fn(entry) {
+    case entry.1 {
+      Ok(panel) -> panel.options.kind == kind
+      Error(_) -> False
+    }
+  })
+  |> collect(database, config, date, _)
+}
+
+fn collect(
+  database: String,
+  config: Config,
+  date: Date,
+  panels: List(#(String, Result(PanelConfig, List(settings.Problem)))),
+) -> Result(Nil, sqlight.Error) {
   let #(ids, work) =
-    config.panels(config)
-    |> list.filter_map(due(_, database, config, date))
-    |> list.unzip
+    list.filter_map(panels, due(_, database, config, date)) |> list.unzip
   let outcomes =
     together.run(work, panel_timeout_ms) |> list.map(result.flatten)
   use conn <- db.with(database)
-  use Nil <- result.try(
-    list.zip(ids, outcomes)
-    |> list.try_each(fn(entry) { save(conn, date, entry.0, entry.1) }),
-  )
-  publish(conn, date)
+  list.zip(ids, outcomes)
+  |> list.try_each(fn(entry) { save(conn, date, entry.0, entry.1) })
 }
 
 /// The work a declared panel needs on `date`, if any. One whose settings are
@@ -83,7 +107,7 @@ pub fn describe(problems: List(settings.Problem)) -> String {
 }
 
 pub fn job(database: String, config: Config, id: String, date: Date) -> Job {
-  Job(id:, date:, timezone: config.general.timezone, database:)
+  Job(id:, date:, timezone: config.general.timezone, database:, ai: config.ai)
 }
 
 /// Stores what a panel gave. A failure keeps the day's last good answer.

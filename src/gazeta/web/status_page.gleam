@@ -3,13 +3,16 @@
 import gazeta/clock
 import gazeta/config.{type Config}
 import gazeta/edition.{type Entry, Failed, Fresh, Stale}
+import gazeta/press
 import gazeta/sync
+import gazeta/trouble.{type Trouble}
 import gazeta/web.{type Context}
 import gazeta/web/edition_page
 import gazeta/web/layout
 import gleam/http
 import gleam/list
 import gleam/option.{None, Some}
+import gleam/result
 import gleam/time/timestamp
 import lustre/attribute.{class}
 import lustre/element.{type Element}
@@ -17,11 +20,13 @@ import lustre/element/html
 import sqlight.{type Connection}
 import wisp.{type Request, type Response}
 
-pub fn show(conn: Connection, config: Config) -> Response {
+pub fn show(req: Request, conn: Connection, config: Config) -> Response {
   let today = clock.now(config.general.timezone).date
   use entries <- web.try_db(edition.entries(conn, today))
   use published <- web.try_db(edition.is_published(conn, today))
   use synced <- web.try_db(sync.latest(conn))
+  use troubles <- web.try_db(trouble.all(conn))
+  let working = list.key_find(wisp.get_query(req), "working") |> result.is_ok
   let site = config.general.title
   let stored = list.map(entries, view)
   let waiting =
@@ -41,6 +46,15 @@ pub fn show(conn: Connection, config: Config) -> Response {
     })
   layout.page("Status", site, [
     html.h1([], [html.text("Status")]),
+    case working {
+      True ->
+        html.p([class("working"), attribute.role("status")], [
+          html.text(
+            "Working on it. With AI an edition can take a few minutes; the times below change when it is done.",
+          ),
+        ])
+      False -> element.none()
+    },
     html.p([], [
       html.text(case published {
         True -> "Today's edition is out."
@@ -56,6 +70,7 @@ pub fn show(conn: Connection, config: Config) -> Response {
       True -> "Make it again"
       False -> "Make it now"
     }),
+    layout.errors(list.map(troubles, trouble_view)),
     reader_view(config, synced),
     html.table([class("status")], [
       html.thead([], [
@@ -71,17 +86,18 @@ pub fn show(conn: Connection, config: Config) -> Response {
 }
 
 /// POST /sync: syncs with the reader now.
-pub fn sync(req: Request, ctx: Context, config: Config) -> Response {
+pub fn sync(req: Request, ctx: Context) -> Response {
   use <- wisp.require_method(req, http.Post)
-  case config.reader {
-    // The page shows how it went.
-    Some(reader) -> {
-      let _ = sync.run(ctx.database, reader.account)
-      Nil
-    }
-    None -> Nil
+  ctx.ask(press.Sync)
+  wisp.redirect("/status?working")
+}
+
+fn trouble_view(trouble: Trouble) -> String {
+  case trouble.topic {
+    trouble.Summaries -> "Some articles have no summary yet: "
+    trouble.Stories -> "The top stories are missing: "
   }
-  wisp.redirect("/status")
+  <> trouble.reason
 }
 
 fn reader_view(config: Config, synced: sync.Outcome) -> Element(a) {

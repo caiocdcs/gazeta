@@ -15,6 +15,8 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - `src/gazeta/settings.gleam`: `Spec`, which reads settings into a record and describes their form. `config.gleam`: where they come from.
 - `src/gazeta/edition.gleam`: collects, orders, publishes. `press.gleam`: when, and when to sync.
 - `src/gazeta/greader.gleam`: the Google Reader API. `sync.gleam`: keeps `article.gleam` and `feed.gleam` the same as there.
+- `src/gazeta/ai.gleam`: asks a model, per task. `story.gleam`: top stories. `enrich.gleam`: whole texts and summaries.
+- `src/gazeta/download.gleam`: the only way to fetch an address that came from a feed.
 - `src/gazeta/html.gleam`: cleans HTML from feeds; everything shown from a feed goes through it.
 - `src/gazeta/web/`: pages and the API.
 - `dev/`: the fake server used by `just dev` and the tests.
@@ -28,6 +30,7 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - A setting is described once, in a `Spec`. Don't special-case it in the form or the checks.
 - Panels carry data, never HTML. A failing panel never stops the edition.
 - Never log or show an address from the settings: it can hold a key.
+- Everything works without AI. Check what a model answers before using it, and show it as plain text only.
 - Tests never reach the network; point the settings at `fake_server`.
 - Comments explain why, sparingly.
 

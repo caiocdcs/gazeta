@@ -2,12 +2,14 @@
 
 import gazeta/db
 import gazeta/greader.{type Mark, Read, Star}
+import gazeta/html
 import gleam/bool
 import gleam/dynamic/decode
 import gleam/json
 import gleam/list
-import gleam/option.{type Option}
+import gleam/option.{type Option, None, Some}
 import gleam/result
+import gleam/string
 import gleam/time/calendar.{type Date}
 import sqlight.{type Connection}
 
@@ -20,16 +22,47 @@ pub type Article {
     title: String,
     url: Option(String),
     author: Option(String),
+    /// What the feed gave, as HTML nobody has cleaned.
     content: String,
+    /// The same from the site itself, when the feed had only a part.
+    full_text: Option(String),
+    summary: Option(String),
     published: Int,
     read: Bool,
     starred: Bool,
   )
 }
 
+pub type Extraction {
+  Extracted(html: String)
+  /// The feed has all there is.
+  Unneeded
+  NotExtracted
+}
+
 /// A mark the reader has to be told about.
 pub type Edit {
   Edit(id: String, mark: Mark, value: Bool)
+}
+
+/// The article, cleaned: the whole text if we have it.
+pub fn body(article: Article) -> List(html.Node) {
+  option.unwrap(article.full_text, article.content)
+  |> html.clean(article.url)
+}
+
+/// Its words alone.
+pub fn text(article: Article) -> String {
+  html.to_text(body(article))
+}
+
+/// Some posts have no title.
+pub fn headline(article: Article) -> String {
+  case string.trim(article.title), text(article) |> html.excerpt(80) {
+    "", "" -> "Untitled"
+    "", text -> text
+    title, _ -> title
+  }
 }
 
 /// Where the page of an article is.
@@ -89,6 +122,34 @@ pub fn assign(
   )
 }
 
+/// Recent articles whose text may still have to be fetched. A site that
+/// failed gets one more chance.
+pub fn unextracted(
+  conn: Connection,
+  now: Int,
+) -> Result(List(Article), sqlight.Error) {
+  select(
+    conn,
+    "WHERE received >= ? AND NOT read AND (extraction IS NULL
+       OR (extraction = 'failed' AND extraction_tries < 2))
+     ORDER BY published DESC",
+    [sqlight.int(now - fresh_seconds)],
+  )
+}
+
+/// Recent articles without a summary, unless the model can't make one.
+pub fn unsummarised(
+  conn: Connection,
+  now: Int,
+) -> Result(List(Article), sqlight.Error) {
+  select(
+    conn,
+    "WHERE received >= ? AND NOT read AND summary IS NULL AND summary_tries < 2
+     ORDER BY published DESC",
+    [sqlight.int(now - fresh_seconds)],
+  )
+}
+
 fn select(
   conn: Connection,
   rest: String,
@@ -102,9 +163,11 @@ fn select(
     use url <- decode.field(4, decode.optional(decode.string))
     use author <- decode.field(5, decode.optional(decode.string))
     use content <- decode.field(6, decode.string)
-    use published <- decode.field(7, decode.int)
-    use read <- decode.field(8, sqlight.decode_bool())
-    use starred <- decode.field(9, sqlight.decode_bool())
+    use full_text <- decode.field(7, decode.optional(decode.string))
+    use summary <- decode.field(8, decode.optional(decode.string))
+    use published <- decode.field(9, decode.int)
+    use read <- decode.field(10, sqlight.decode_bool())
+    use starred <- decode.field(11, sqlight.decode_bool())
     decode.success(Article(
       id:,
       feed_id:,
@@ -113,6 +176,8 @@ fn select(
       url:,
       author:,
       content:,
+      full_text:,
+      summary:,
       published:,
       read:,
       starred:,
@@ -120,11 +185,49 @@ fn select(
   }
   sqlight.query(
     "SELECT articles.id, feed_id, coalesce(feeds.title, ''), articles.title,
-       url, author, content, published, read, starred
+       url, author, content, full_text, summary, published, read, starred
      FROM articles LEFT JOIN feeds ON feeds.id = feed_id " <> rest,
     on: conn,
     with: arguments,
     expecting: row,
+  )
+}
+
+// --- Preparing --------------------------------------------------------------
+
+pub fn save_extraction(
+  conn: Connection,
+  id: String,
+  extraction: Extraction,
+) -> Result(Nil, sqlight.Error) {
+  let #(state, html) = case extraction {
+    Extracted(html) -> #("done", Some(html))
+    Unneeded -> #("unneeded", None)
+    NotExtracted -> #("failed", None)
+  }
+  db.run(
+    conn,
+    "UPDATE articles SET extraction = ?, full_text = ?,
+       extraction_tries = extraction_tries + 1 WHERE id = ?",
+    [
+      sqlight.text(state),
+      sqlight.nullable(sqlight.text, html),
+      sqlight.text(id),
+    ],
+  )
+}
+
+/// `None` when the model could not sum it up. One it has is kept.
+pub fn save_summary(
+  conn: Connection,
+  id: String,
+  summary: Option(String),
+) -> Result(Nil, sqlight.Error) {
+  db.run(
+    conn,
+    "UPDATE articles SET summary = coalesce(?, summary),
+       summary_tries = summary_tries + 1 WHERE id = ?",
+    [sqlight.nullable(sqlight.text, summary), sqlight.text(id)],
   )
 }
 

@@ -4,7 +4,7 @@
 import gazeta/clock
 import gazeta/config.{type Config}
 import gazeta/edition
-import gazeta/panel.{type Panel, Item, Panel}
+import gazeta/panel.{type Panel, Item, Link, Panel}
 import gazeta/web.{type Context}
 import gleam/bool
 import gleam/crypto
@@ -114,6 +114,9 @@ fn absolute(panel: Panel, public_url: String) -> Panel {
         ..item,
         url: option.map(item.url, complete),
         image: option.map(item.image, complete),
+        links: list.map(item.links, fn(link) {
+          Link(..link, url: complete(link.url))
+        }),
       )
     })
   Panel(..panel, items:)

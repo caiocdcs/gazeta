@@ -3,8 +3,10 @@
 //// Whatever the file or the environment sets is locked in the UI.
 
 import envoy
+import gazeta/ai.{type Ai}
 import gazeta/clock
 import gazeta/db
+import gazeta/extract.{type Extract}
 import gazeta/greader
 import gazeta/panel.{type Collect}
 import gazeta/panel/registry
@@ -53,6 +55,8 @@ pub type Config {
     all: Table,
     general: General,
     reader: Option(Reader),
+    extract: Extract,
+    ai: Option(Ai),
   )
 }
 
@@ -224,33 +228,18 @@ pub fn reader_spec() -> Spec(Option(Reader)) {
   )
   use sync_minutes <- settings.default(
     "sync_minutes",
-    at_least_one(),
+    settings.at_least(1),
     "Minutes between syncs",
     "15",
   )
   settings.done(
     option.map(url, fn(url) {
       Reader(
-        greader.Account(url: trim_slash(url), user:, password:),
+        greader.Account(url: ai.trim_slash(url), user:, password:),
         sync_minutes:,
       )
     }),
   )
-}
-
-fn at_least_one() -> settings.Kind(Int) {
-  use number <- settings.refine(settings.whole(), 1)
-  case number >= 1 {
-    True -> Ok(number)
-    False -> Error("must be 1 or more")
-  }
-}
-
-fn trim_slash(url: String) -> String {
-  case string.ends_with(url, "/") {
-    True -> string.drop_end(url, 1)
-    False -> url
-  }
 }
 
 fn options_spec() -> Spec(Options) {
@@ -410,15 +399,11 @@ fn describe_toml_error(error: tom.ParseError) -> String {
 /// UI may still provide it, and the status page shows it.
 fn problems(fixed: Table) -> List(Problem) {
   let general =
-    problems_of(general_spec(), dict.drop(fixed, ["panels", "reader"]), [
-      "settings",
-    ])
-  let reader = case dict.get(fixed, "reader") {
-    Error(Nil) -> []
-    Ok(Table(values)) ->
-      problems_of(reader_spec(), values, ["settings", "reader"])
-    Ok(_) -> [Problem(["settings", "reader"], Invalid("must be a table"))]
-  }
+    dict.drop(fixed, ["panels", "reader", "extract", "ai"])
+    |> problems_of(general_spec(), _, ["settings"])
+  let reader = section(fixed, "reader", problems_of(reader_spec(), _, []))
+  let extract = section(fixed, "extract", problems_of(extract.spec(), _, []))
+  let ai = section(fixed, "ai", ai.problems)
   let panels = case dict.get(fixed, "panels") {
     Error(Nil) -> []
     Ok(Table(panels)) ->
@@ -435,7 +420,24 @@ fn problems(fixed: Table) -> List(Problem) {
       })
     Ok(_) -> [Problem(["settings", "panels"], Invalid("must be a table"))]
   }
-  list.flatten([general, reader, panels])
+  list.flatten([general, reader, extract, ai, panels])
+}
+
+/// The problems of one table under `settings`.
+fn section(
+  fixed: Table,
+  name: String,
+  problems: fn(Table) -> List(Problem),
+) -> List(Problem) {
+  let path = ["settings", name]
+  case dict.get(fixed, name) {
+    Error(Nil) -> []
+    Ok(Table(values)) ->
+      list.map(problems(values), fn(problem) {
+        Problem(..problem, path: list.append(path, problem.path))
+      })
+    Ok(_) -> [Problem(path, Invalid("must be a table"))]
+  }
 }
 
 fn problems_of(
@@ -495,6 +497,11 @@ pub fn from_layers(fixed: Table, saved: Table) -> Config {
       reader_spec(),
       settings.table(all, "reader"),
     ),
+    extract: settings.read_leniently(
+      extract.spec(),
+      settings.table(all, "extract"),
+    ),
+    ai: ai.from_settings(settings.table(all, "ai")),
   )
 }
 

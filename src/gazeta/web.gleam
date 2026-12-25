@@ -4,6 +4,7 @@ import gazeta/account
 import gazeta/clock
 import gazeta/config.{type Boot, type Config, Proxy}
 import gazeta/db
+import gazeta/press
 import gazeta/rate_limit
 import gleam/bool
 import gleam/erlang/process.{type Subject}
@@ -26,6 +27,8 @@ pub type Context {
     static_directory: String,
     /// Counts attempts to sign in.
     limiter: Subject(rate_limit.Message),
+    /// Hands work to the press, without waiting for it.
+    ask: fn(press.Message) -> Nil,
   )
 }
 

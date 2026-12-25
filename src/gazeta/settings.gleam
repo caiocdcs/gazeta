@@ -17,8 +17,10 @@
 
 import gleam/bool
 import gleam/dict.{type Dict}
+import gleam/dynamic/decode.{type Decoder}
 import gleam/float
 import gleam/int
+import gleam/json.{type Json}
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
@@ -183,6 +185,58 @@ pub fn whole() -> Kind(Int) {
     }
     |> result.replace_error("must be a whole number")
   })
+}
+
+pub fn at_least(minimum: Int) -> Kind(Int) {
+  use number <- refine(whole(), minimum)
+  case number >= minimum {
+    True -> Ok(number)
+    False -> Error("must be " <> int.to_string(minimum) <> " or more")
+  }
+}
+
+/// The members of a JSON object, or of a table in the config file.
+pub fn json_object() -> Kind(List(#(String, Json))) {
+  Kind(LongTextInput, [], fn(value) {
+    case value {
+      Table(values) -> Ok(list.map(dict.to_list(values), pair_to_json))
+      Text(text) ->
+        json.parse(text, decode.dict(decode.string, json_decoder()))
+        |> result.map(dict.to_list)
+        |> result.replace_error(Nil)
+      _ -> Error(Nil)
+    }
+    |> result.replace_error("must be a JSON object")
+  })
+}
+
+fn pair_to_json(pair: #(String, Value)) -> #(String, Json) {
+  #(pair.0, to_json(pair.1))
+}
+
+fn to_json(value: Value) -> Json {
+  case value {
+    Text(text) -> json.string(text)
+    Whole(number) -> json.int(number)
+    Decimal(number) -> json.float(number)
+    Flag(flag) -> json.bool(flag)
+    Many(items) -> json.array(items, to_json)
+    Table(values) -> json.object(list.map(dict.to_list(values), pair_to_json))
+  }
+}
+
+fn json_decoder() -> Decoder(Json) {
+  use <- decode.recursive
+  decode.one_of(decode.map(decode.string, json.string), [
+    decode.map(decode.int, json.int),
+    decode.map(decode.float, json.float),
+    decode.map(decode.bool, json.bool),
+    decode.map(decode.list(json_decoder()), json.preprocessed_array),
+    decode.map(decode.dict(decode.string, json_decoder()), fn(members) {
+      json.object(dict.to_list(members))
+    }),
+    decode.success(json.null()),
+  ])
 }
 
 pub fn decimal() -> Kind(Float) {
