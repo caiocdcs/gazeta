@@ -1,0 +1,9 @@
+{
+  "title": "Last night",
+  "display": "stats",
+  "link": "https://example.com",
+  "items": [
+    { "title": "Backups", "value": "12 of 12" },
+    { "title": "Slowest", "value": "4 min", "text": "photos" }
+  ]
+}

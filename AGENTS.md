@@ -1,0 +1,35 @@
+# AGENTS.md
+
+Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, server-rendered Lustre.
+
+## Environment
+
+- Tooling comes only from the Nix flake: `nix develop --command <cmd>` (or direnv).
+- Prefer `just` recipes: `just check`, `just dev`, `just ci`.
+- Flakes only see tracked files: `git add` new files before `nix build` / `just ci`.
+
+## Layout
+
+- `src/gazeta/panel.gleam`: the `Panel` data every panel gives, and `PanelType`, the one abstraction.
+- `src/gazeta/panel/`: one module per built-in type, listed in `registry.gleam`. Start one with `just new-panel <name>`.
+- `src/gazeta/settings.gleam`: `Spec`, which reads settings into a record and describes their form. `config.gleam`: where they come from.
+- `src/gazeta/edition.gleam`: collects, orders, publishes. `press.gleam`: when.
+- `src/gazeta/web/`: pages and the API.
+- `dev/`: the fake server used by `just dev` and the tests.
+
+## Rules
+
+- Nothing personal in the repo: no hosts, names or services of one setup. Every address is a setting.
+- No interface with a single implementation. Plain modules and functions; rules are pure functions.
+- Parse, don't validate: settings and JSON become typed records at the edge; nothing further in looks up a key by name.
+- Make wrong states impossible to write down, such as `Fresh | Stale | Failed` rather than two optional fields.
+- A setting is described once, in a `Spec`. Don't special-case it in the form or the checks.
+- Panels carry data, never HTML. A failing panel never stops the edition.
+- Never log or show an address from the settings: it can hold a key.
+- Tests never reach the network; point the settings at `fake_server`.
+- Comments explain why, sparingly.
+
+## Git
+
+- Small commits, `type(scope): summary`.
+- Never commit secrets, `data/`, databases or `result`.

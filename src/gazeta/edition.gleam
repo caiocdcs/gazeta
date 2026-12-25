@@ -1,0 +1,276 @@
+//// The day's edition: collecting its panels, putting them in order and
+//// publishing it. A panel that fails never holds up the others.
+
+import gazeta/clock
+import gazeta/config.{type Config, type PanelConfig, Collected, Pushed}
+import gazeta/db
+import gazeta/image
+import gazeta/panel.{type Job, type Panel, Job, Panel}
+import gazeta/settings
+import gazeta/together
+import gleam/dynamic/decode
+import gleam/json
+import gleam/list
+import gleam/option.{type Option, None, Some}
+import gleam/result
+import gleam/string
+import gleam/time/calendar.{type Date}
+import sqlight.{type Connection}
+
+/// What is stored of one panel for one day.
+pub type Entry {
+  Entry(id: String, state: State, updated_at: String)
+}
+
+pub type State {
+  Fresh(Panel)
+  /// The latest attempt failed; this is the last good one.
+  Stale(panel: Panel, reason: String)
+  Failed(reason: String)
+}
+
+/// Longest wait for one panel.
+const panel_timeout_ms = 180_000
+
+// --- Making -----------------------------------------------------------------
+
+/// Collects every panel due on `date`, all at once, then publishes.
+pub fn make(
+  database: String,
+  config: Config,
+  date: Date,
+) -> Result(Nil, sqlight.Error) {
+  let #(ids, work) =
+    config.panels(config)
+    |> list.filter_map(due(_, config, date))
+    |> list.unzip
+  let outcomes =
+    together.run(work, panel_timeout_ms) |> list.map(result.flatten)
+  use conn <- db.with(database)
+  use Nil <- result.try(
+    list.zip(ids, outcomes)
+    |> list.try_each(fn(entry) { save(conn, date, entry.0, entry.1) }),
+  )
+  publish(conn, date)
+}
+
+/// The work a declared panel needs on `date`, if any. One whose settings are
+/// wrong fails with them, so that the status page can say so.
+fn due(
+  entry: #(String, Result(PanelConfig, List(settings.Problem))),
+  config: Config,
+  date: Date,
+) -> Result(#(String, fn() -> Result(Panel, String)), Nil) {
+  let #(id, panel) = entry
+  case panel {
+    Error(problems) -> Ok(#(id, fn() { Error(describe(problems)) }))
+    Ok(panel) ->
+      case is_shown(panel, date), panel.source {
+        True, Collected(collect) ->
+          Ok(#(id, fn() { collect(job(config, id, date)) }))
+        True, Pushed | False, _ -> Error(Nil)
+      }
+  }
+}
+
+pub fn describe(problems: List(settings.Problem)) -> String {
+  list.map(problems, settings.describe) |> string.join("; ")
+}
+
+pub fn job(config: Config, id: String, date: Date) -> Job {
+  Job(id:, date:, timezone: config.general.timezone)
+}
+
+/// Stores what a panel gave. A failure keeps the day's last good answer.
+pub fn save(
+  conn: Connection,
+  date: Date,
+  id: String,
+  outcome: Result(Panel, String),
+) -> Result(Nil, sqlight.Error) {
+  let key = [
+    sqlight.text(calendar.to_rfc3339_full_date(date)),
+    sqlight.text(id),
+  ]
+  case result.try(outcome, panel.check) {
+    Ok(panel) -> {
+      use panel <- result.try(image.store(conn, panel))
+      db.run(
+        conn,
+        "INSERT INTO panels (date, id, content) VALUES (?, ?, ?)
+         ON CONFLICT (date, id) DO UPDATE SET
+           content = excluded.content, error = NULL,
+           updated_at = excluded.updated_at",
+        list.append(key, [
+          sqlight.text(json.to_string(panel.to_json(panel))),
+        ]),
+      )
+    }
+    Error(reason) ->
+      db.run(
+        conn,
+        "INSERT INTO panels (date, id, error) VALUES (?, ?, ?)
+         ON CONFLICT (date, id) DO UPDATE SET
+           error = excluded.error, updated_at = excluded.updated_at",
+        list.append(key, [sqlight.text(reason)]),
+      )
+  }
+}
+
+pub fn publish(conn: Connection, date: Date) -> Result(Nil, sqlight.Error) {
+  db.run(
+    conn,
+    "INSERT INTO editions (date) VALUES (?) ON CONFLICT (date) DO NOTHING",
+    [sqlight.text(calendar.to_rfc3339_full_date(date))],
+  )
+}
+
+/// Whether the edition of `now`'s day should be made: its time has come and
+/// it isn't there yet. One missed while the app was down is made late.
+pub fn is_due(now: clock.Now, publish_at: Int, published: Bool) -> Bool {
+  !published && now.minutes >= publish_at
+}
+
+// --- Reading ----------------------------------------------------------------
+
+pub fn entries(
+  conn: Connection,
+  date: Date,
+) -> Result(List(Entry), sqlight.Error) {
+  let row = {
+    use id <- decode.field(0, decode.string)
+    use content <- decode.field(1, decode.optional(decode.string))
+    use error <- decode.field(2, decode.optional(decode.string))
+    use updated_at <- decode.field(3, decode.string)
+    decode.success(Entry(id:, state: state(content, error), updated_at:))
+  }
+  sqlight.query(
+    "SELECT id, content, error, updated_at FROM panels
+     WHERE date = ? ORDER BY rowid",
+    on: conn,
+    with: [sqlight.text(calendar.to_rfc3339_full_date(date))],
+    expecting: row,
+  )
+}
+
+fn state(content: Option(String), error: Option(String)) -> State {
+  let content = option.map(content, panel.from_json)
+  case content, error {
+    Some(Ok(panel)), None -> Fresh(panel)
+    Some(Ok(panel)), Some(reason) -> Stale(panel:, reason:)
+    _, Some(reason) -> Failed(reason)
+    // Written by a version with other rules, since only good ones are saved.
+    Some(Error(reason)), None -> Failed(reason)
+    None, None -> Failed("nothing was stored")
+  }
+}
+
+/// The panels to show for a day, in order and with their titles.
+pub fn arrange(
+  entries: List(Entry),
+  config: Config,
+  date: Date,
+) -> List(#(String, Panel)) {
+  entries
+  |> list.filter_map(fn(entry) {
+    use panel <- result.try(content(entry.state))
+    case config.panel(config, entry.id) {
+      Ok(Ok(declared)) ->
+        case is_shown(declared, date) {
+          True -> {
+            let title = option.unwrap(declared.options.title, panel.title)
+            Ok(#(entry.id, Panel(..panel, title:)))
+          }
+          False -> Error(Nil)
+        }
+      // Pushed without being declared, or its settings broke since.
+      Ok(Error(_)) | Error(Nil) -> Ok(#(entry.id, panel))
+    }
+  })
+  |> order(config.general.layout)
+}
+
+fn content(state: State) -> Result(Panel, Nil) {
+  case state {
+    Fresh(panel) | Stale(panel:, ..) -> Ok(panel)
+    Failed(_) -> Error(Nil)
+  }
+}
+
+/// Entries named in `layout` first, in its order, then the others as
+/// they came.
+pub fn order(
+  entries: List(#(String, a)),
+  layout: List(String),
+) -> List(#(String, a)) {
+  let placed =
+    list.unique(layout)
+    |> list.filter_map(fn(id) {
+      list.key_find(entries, id) |> result.map(fn(found) { #(id, found) })
+    })
+  let rest = list.filter(entries, fn(entry) { !list.contains(layout, entry.0) })
+  list.append(placed, rest)
+}
+
+pub fn is_shown(panel: PanelConfig, date: Date) -> Bool {
+  let options = panel.options
+  options.enabled
+  && {
+    options.days == []
+    || list.contains(options.days, calendar.day_of_week(date))
+  }
+}
+
+pub fn is_published(
+  conn: Connection,
+  date: Date,
+) -> Result(Bool, sqlight.Error) {
+  one_date(conn, "SELECT date FROM editions WHERE date = ?", [date])
+  |> result.map(option.is_some)
+}
+
+pub fn latest(conn: Connection) -> Result(Option(Date), sqlight.Error) {
+  one_date(conn, "SELECT date FROM editions ORDER BY date DESC LIMIT 1", [])
+}
+
+/// The published days right before and after `date`.
+pub fn neighbours(
+  conn: Connection,
+  date: Date,
+) -> Result(#(Option(Date), Option(Date)), sqlight.Error) {
+  use before <- result.try(
+    one_date(
+      conn,
+      "SELECT date FROM editions WHERE date < ? ORDER BY date DESC LIMIT 1",
+      [date],
+    ),
+  )
+  use after <- result.map(
+    one_date(
+      conn,
+      "SELECT date FROM editions WHERE date > ? ORDER BY date LIMIT 1",
+      [date],
+    ),
+  )
+  #(before, after)
+}
+
+fn one_date(
+  conn: Connection,
+  sql: String,
+  arguments: List(Date),
+) -> Result(Option(Date), sqlight.Error) {
+  sqlight.query(
+    sql,
+    on: conn,
+    with: list.map(arguments, fn(date) {
+      sqlight.text(calendar.to_rfc3339_full_date(date))
+    }),
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.map(fn(rows) {
+    list.first(rows)
+    |> result.try(calendar.parse_rfc3339_full_date)
+    |> option.from_result
+  })
+}

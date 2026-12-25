@@ -1,0 +1,58 @@
+# Gazeta configuration. Every key is optional; shown values are the defaults.
+# Keys can also come from the environment, nested ones with a double
+# underscore: GAZETA_LISTEN, GAZETA_SETTINGS__TIMEZONE,
+# GAZETA_SETTINGS__PANELS__WEATHER__LATITUDE, ... Keep secrets there.
+
+# --- Read at startup ------------------------------------------------------
+
+listen = "0.0.0.0:8000"
+
+# Folder for the database.
+data_dir = "data"
+
+# Address people open in the browser.
+public_url = "http://localhost:8000"
+
+# Sign in at a reverse proxy instead of with a password: the header in which
+# it names the user, and the only addresses it is trusted from. The proxy must
+# remove this header from what clients send.
+# proxy_header = "Remote-User"
+# proxy_addresses = ["192.0.2.10"]
+
+# --- Settings -------------------------------------------------------------
+# These can all be changed in the UI. Anything set here instead wins and shows
+# as locked there, which keeps declarative setups the source of truth.
+
+[settings]
+# title = "Gazeta"
+# timezone = "UTC"               # such as "Europe/Paris"
+# publish_at = "06:30"           # when the day's edition is made
+# layout = []                    # panel ids in order; the others follow
+# api_key = "..."                # better: GAZETA_SETTINGS__API_KEY; 24+ characters
+
+# --- Panels ---------------------------------------------------------------
+# One table per panel; its id is yours to choose. Every panel takes:
+#   type                         # what makes it, see below
+#   title = ""                   # replaces the panel's own title
+#   enabled = true
+#   days = []                    # such as ["mon", "fri"]; empty is every day
+
+# [settings.panels.weather]
+# type = "weather"
+# latitude = 48.86
+# longitude = 2.35
+# place = "Paris"
+# units = "celsius"              # or "fahrenheit"
+# url = "https://api.open-meteo.com/v1/forecast"
+
+# Fetches the panel's JSON (docs/panels.md) from an address.
+# [settings.panels.status]
+# type = "http"
+# url = "http://localhost:9000/panel.json"
+# token = "..."                  # sent as a Bearer token
+
+# Filled by another program with PUT /api/panels/weekly. Declaring it is
+# optional, and only needed for a title, days or a place in the layout.
+# [settings.panels.weekly]
+# type = "push"
+# days = ["fri"]

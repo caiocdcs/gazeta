@@ -1,0 +1,56 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver"
+  ],
+  "enabledManagers": [
+    "gleam",
+    "nix",
+    "github-actions"
+  ],
+  "pinDigests": true,
+  "nix": {
+    "enabled": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "gitAuthor": "Caio Silva <caio@cdcs.dev>",
+  "labels": [
+    "renovate"
+  ],
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
+  "dependencyDashboardApproval": true,
+  "rebaseWhen": "conflicted",
+  "packageRules": [
+    {
+      "description": "Every update waits for approval on the Dependency Dashboard and review",
+      "matchManagers": [
+        "gleam",
+        "nix",
+        "github-actions"
+      ],
+      "automerge": false
+    },
+    {
+      "groupName": "gleam",
+      "matchManagers": [
+        "gleam"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "minor"
+      ]
+    },
+    {
+      "groupName": "forgejo actions",
+      "matchManagers": [
+        "github-actions"
+      ]
+    }
+  ]
+}

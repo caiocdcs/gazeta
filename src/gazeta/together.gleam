@@ -1,0 +1,37 @@
+//// Runs several pieces of work at the same time.
+
+import gazeta/clock
+import gleam/erlang/process
+import gleam/list
+import gleam/result
+
+/// Runs every function in its own process and gives their results in order.
+/// One that crashes or takes longer than `timeout_ms` gives an `Error`; the
+/// others are not affected.
+pub fn run(work: List(fn() -> a), timeout_ms: Int) -> List(Result(a, String)) {
+  let deadline = clock.monotonic_ms() + timeout_ms
+  list.map(work, start)
+  |> list.map(fn(running) {
+    let #(pid, selector) = running
+    let left = case deadline - clock.monotonic_ms() {
+      left if left > 0 -> left
+      _ -> 0
+    }
+    process.selector_receive(selector, left)
+    |> result.lazy_unwrap(fn() {
+      process.kill(pid)
+      Error("took too long")
+    })
+  })
+}
+
+fn start(work: fn() -> a) {
+  let done = process.new_subject()
+  let pid = process.spawn_unlinked(fn() { process.send(done, work()) })
+  let monitor = process.monitor(pid)
+  let selector =
+    process.new_selector()
+    |> process.select_map(done, Ok)
+    |> process.select_specific_monitor(monitor, fn(_) { Error("crashed") })
+  #(pid, selector)
+}

@@ -1,0 +1,19 @@
+# Used by `just dev`: every address is the fake server it starts.
+listen = "127.0.0.1:8000"
+data_dir = "build/demo"
+
+[settings]
+publish_at = "00:00"
+layout = ["weather", "status"]
+api_key = "demo-key-for-local-use-only"
+
+[settings.panels.weather]
+type = "weather"
+latitude = 48.86
+longitude = 2.35
+place = "Paris"
+url = "http://127.0.0.1:8001/forecast"
+
+[settings.panels.status]
+type = "http"
+url = "http://127.0.0.1:8001/panel"

@@ -1,0 +1,66 @@
+import gazeta/panel.{Item, Panel}
+import gleam/bit_array
+import gleam/json
+import gleam/list
+import gleam/option.{None, Some}
+import gleam/string
+
+fn with_item(item: String) {
+  panel.from_json("{\"title\":\"T\",\"items\":[" <> item <> "]}")
+}
+
+pub fn a_panel_survives_json_test() {
+  list.each(panel.displays, fn(display) {
+    let made =
+      Panel("T", display, Some("https://a.example"), [
+        Item(Some("a"), Some("b"), Some("c"), Some("http://b.example"), None),
+      ])
+    assert panel.from_json(json.to_string(panel.to_json(made))) == Ok(made)
+  })
+}
+
+pub fn only_a_title_and_items_are_needed_test() {
+  let assert Ok(made) = with_item("{\"text\":\"hello\",\"url\":null}")
+  assert made.display == panel.Listed
+  assert made.items == [Item(..panel.empty_item(), text: Some("hello"))]
+}
+
+pub fn mistakes_are_explained_test() {
+  assert panel.from_json("nope") == Error("not valid JSON")
+  let assert Error("title: " <> _) = panel.from_json("{\"items\":[]}")
+  let assert Error("display: expected one of text" <> _) =
+    panel.from_json("{\"title\":\"T\",\"display\":\"html\",\"items\":[]}")
+  let assert Error("items: " <> _) =
+    panel.from_json("{\"title\":\"T\",\"items\":[]}")
+  let assert Error("items: " <> _) = with_item("{}")
+  let assert Error("items.0.title: " <> _) = with_item("{\"title\":1}")
+  let assert Error("items: " <> _) =
+    with_item(string.join(list.repeat("{\"text\":\"a\"}", 101), ","))
+}
+
+pub fn links_that_could_run_code_are_refused_test() {
+  list.each(
+    ["javascript:alert(1)", " javascript:alert(1)", "data:text/html,x", "/x"],
+    fn(url) {
+      let assert Error("url: " <> _) =
+        with_item("{\"text\":\"a\",\"url\":\"" <> url <> "\"}")
+      let assert Error(_) = with_item("{\"image\":\"" <> url <> "\"}")
+    },
+  )
+}
+
+pub fn inline_images_must_be_what_they_say_test() {
+  let png = bit_array.base64_encode(<<0x89, "PNG\r\n":utf8>>, True)
+  let assert Ok(_) =
+    with_item("{\"image\":\"data:image/png;base64," <> png <> "\"}")
+  let assert Error(_) =
+    with_item("{\"image\":\"data:image/jpeg;base64," <> png <> "\"}")
+  let assert Error(_) =
+    with_item("{\"image\":\"data:image/svg+xml;base64," <> png <> "\"}")
+}
+
+pub fn ids_test() {
+  assert list.all(["a", "new-week_2"], panel.valid_id)
+  assert !list.any(["", "A", "a.b", "a/b", "é"], panel.valid_id)
+  assert !panel.valid_id(string.repeat("a", 41))
+}
