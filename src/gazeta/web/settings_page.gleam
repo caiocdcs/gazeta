@@ -11,6 +11,7 @@ import gazeta/settings.{
   type Field, type Problem, type Value, ChoiceInput, Invalid, LongTextInput,
   NumberInput, Problem, SecretInput, TextInput, TimeInput, UrlInput,
 }
+import gazeta/sync
 import gazeta/web.{type Context}
 import gazeta/web/layout
 import gazeta/web/panel_view
@@ -125,7 +126,12 @@ pub fn panel(
 
 /// POST /settings/panels/<id>/test: makes the panel now, with its saved
 /// settings, and shows it without touching the edition.
-pub fn test_panel(req: Request, config: Config, id: String) -> Response {
+pub fn test_panel(
+  req: Request,
+  ctx: Context,
+  config: Config,
+  id: String,
+) -> Response {
   use <- wisp.require_method(req, http.Post)
   use fields <- with_fields(config, id)
   let today = clock.now(config.general.timezone).date
@@ -133,7 +139,8 @@ pub fn test_panel(req: Request, config: Config, id: String) -> Response {
     Ok(Ok(panel)) ->
       case panel.source {
         Collected(collect) ->
-          collect(edition.job(config, id, today)) |> result.try(panel.check)
+          collect(edition.job(ctx.database, config, id, today))
+          |> result.try(panel.check)
         Pushed -> Error("This panel waits for another program to push it")
       }
     Ok(Error(problems)) -> Error(edition.describe(problems))
@@ -149,6 +156,64 @@ pub fn remove_panel(req: Request, conn: Connection, id: String) -> Response {
   use <- wisp.require_method(req, http.Post)
   use Nil <- web.try_db(config.remove_panel(conn, id))
   wisp.redirect("/settings")
+}
+
+pub fn reader(req: Request, conn: Connection, config: Config) -> Response {
+  let fields = settings.fields(config.reader_spec())
+  case req.method {
+    http.Post -> {
+      use form <- wisp.require_form(req)
+      case config.save_form(conn, config, ["reader"], fields, form.values) {
+        Ok(saved) -> {
+          use Nil <- web.try_db(saved)
+          wisp.redirect("/settings/reader")
+        }
+        Error(problems) ->
+          reader_page(config, problems, element.none())
+          |> web.with_status(422)
+      }
+    }
+    _ -> reader_page(config, [], element.none())
+  }
+}
+
+/// POST /settings/reader/test: signs in with the saved settings.
+pub fn test_reader(req: Request, config: Config) -> Response {
+  use <- wisp.require_method(req, http.Post)
+  let outcome = case config.reader {
+    Some(reader) -> sync.check(reader.account)
+    None -> Error("Set its address first")
+  }
+  reader_page(config, [], case outcome {
+    Ok(message) -> html.p([attribute.role("status")], [html.text(message)])
+    Error(reason) -> layout.errors([reason])
+  })
+}
+
+fn reader_page(
+  config: Config,
+  problems: List(Problem),
+  tested: Element(a),
+) -> Response {
+  let fields = settings.fields(config.reader_spec())
+  layout.page("Feed reader", config.general.title, [
+    html.p([], [
+      html.a([attribute.href("/settings")], [html.text("Settings")]),
+    ]),
+    html.h1([], [html.text("Feed reader")]),
+    html.p([], [
+      html.text(
+        "FreshRSS, Miniflux or any server with the Google Reader API. It fetches the feeds; add a news panel to see them in the edition.",
+      ),
+    ]),
+    layout.errors(list.map(problems, settings.describe)),
+    settings_form(config, "/settings/reader", ["reader"], fields),
+    html.form(
+      [attribute.method("post"), attribute.action("/settings/reader/test")],
+      [html.button([class("quiet")], [html.text("Test saved settings")])],
+    ),
+    tested,
+  ])
 }
 
 /// The fields of a declared panel; 404 when there is none.
@@ -190,6 +255,14 @@ fn index_page(
     html.h2([], [html.text("Panels")]),
     panel_list(config),
     new_panel_form(),
+    html.h2([], [html.text("Feed reader")]),
+    html.p([], [
+      html.text(case config.reader {
+        Some(_) -> "Connected. "
+        None -> "Not connected. "
+      }),
+      html.a([attribute.href("/settings/reader")], [html.text("Change")]),
+    ]),
     html.h2([], [html.text("General")]),
     settings_form(config, "/settings", [], general_fields()),
     html.h2([], [html.text("API key")]),

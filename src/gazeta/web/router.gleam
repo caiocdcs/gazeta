@@ -3,7 +3,9 @@ import gazeta/image
 import gazeta/web.{type Context}
 import gazeta/web/account_page
 import gazeta/web/api
+import gazeta/web/article_page
 import gazeta/web/edition_page
+import gazeta/web/feeds_page
 import gazeta/web/settings_page
 import gazeta/web/status_page
 import gleam/bytes_tree
@@ -33,6 +35,14 @@ pub fn handle_request(req: Request, ctx: Context) -> Response {
             ["logout"] -> account_page.logout(req, ctx, conn)
             ["images", hash] -> show_image(req, conn, hash)
             ["settings"] -> settings_page.index(req, ctx, conn, config)
+            ["saved"] -> article_page.saved(conn, config)
+            ["articles", id] -> article_page.show(req, conn, config, id)
+            ["articles", id, action] -> article_page.mark(req, conn, id, action)
+            ["feeds"] -> feeds_page.index(req, conn, config)
+            ["sync"] -> status_page.sync(req, ctx, config)
+            ["settings", "reader"] -> settings_page.reader(req, conn, config)
+            ["settings", "reader", "test"] ->
+              settings_page.test_reader(req, config)
             ["settings", "api-key"] ->
               settings_page.new_api_key(req, ctx, conn, config)
             ["settings", "panels"] ->
@@ -40,9 +50,14 @@ pub fn handle_request(req: Request, ctx: Context) -> Response {
             ["settings", "panels", id] ->
               settings_page.panel(req, conn, config, id)
             ["settings", "panels", id, "test"] ->
-              settings_page.test_panel(req, config, id)
+              settings_page.test_panel(req, ctx, config, id)
             ["settings", "panels", id, "remove"] ->
               settings_page.remove_panel(req, conn, id)
+            [date, "finish"] ->
+              case calendar.parse_rfc3339_full_date(date) {
+                Ok(date) -> edition_page.finish(req, conn, date)
+                Error(Nil) -> wisp.not_found()
+              }
             [date] ->
               case calendar.parse_rfc3339_full_date(date) {
                 Ok(date) -> edition_page.day(conn, config, date)

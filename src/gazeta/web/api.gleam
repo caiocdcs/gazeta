@@ -4,7 +4,7 @@
 import gazeta/clock
 import gazeta/config.{type Config}
 import gazeta/edition
-import gazeta/panel
+import gazeta/panel.{type Panel, Item, Panel}
 import gazeta/web.{type Context}
 import gleam/bool
 import gleam/crypto
@@ -89,7 +89,7 @@ fn headlines(
           json.array(edition.arrange(entries, config, date), fn(entry) {
             json.object([
               #("id", json.string(entry.0)),
-              #("panel", panel.to_json(entry.1)),
+              #("panel", panel.to_json(absolute(entry.1, ctx.boot.public_url))),
             ])
           }),
         ),
@@ -98,6 +98,25 @@ fn headlines(
       |> wisp.json_response(200)
     }
   }
+}
+
+/// Our own addresses, made to work from elsewhere.
+fn absolute(panel: Panel, public_url: String) -> Panel {
+  let complete = fn(url) {
+    case url {
+      "/" <> _ -> public_url <> url
+      _ -> url
+    }
+  }
+  let items =
+    list.map(panel.items, fn(item) {
+      Item(
+        ..item,
+        url: option.map(item.url, complete),
+        image: option.map(item.image, complete),
+      )
+    })
+  Panel(..panel, items:)
 }
 
 fn today(config: Config) -> Date {

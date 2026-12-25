@@ -12,3 +12,5 @@ All notable changes to this project are documented here. The format follows
 - Panels pushed through the API, fetched as JSON (`http`), or built in (`weather`).
 - Settings from the UI, `gazeta.toml` and `GAZETA_*` variables; the last two lock the UI.
 - Sign-in with a password, or through a reverse proxy.
+- News from a feed reader with the Google Reader API: article pages, saved articles, and marks sent back.
+- `source` and `group` on panel items.

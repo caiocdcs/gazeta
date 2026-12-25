@@ -1,6 +1,7 @@
 //// Creating the account, signing in and out.
 
 import gazeta/account
+import gazeta/clock
 import gazeta/rate_limit
 import gazeta/web.{type Context}
 import gazeta/web/layout
@@ -89,7 +90,7 @@ fn only_with_passwords(ctx: Context, next: fn() -> Response) -> Response {
 }
 
 fn start_session(ctx: Context, conn: Connection) -> Response {
-  use token <- web.try_db(account.start_session(conn, web.unix_now()))
+  use token <- web.try_db(account.start_session(conn, clock.unix_now()))
   wisp.redirect("/") |> web.set_session(ctx, token)
 }
 

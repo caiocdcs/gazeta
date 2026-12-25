@@ -15,6 +15,8 @@ pub fn page(
     html.header([class("site")], [
       html.a([class("site-name"), attribute.href("/")], [html.text(site)]),
       html.nav([], [
+        html.a([attribute.href("/saved")], [html.text("Saved")]),
+        html.a([attribute.href("/feeds")], [html.text("Feeds")]),
         html.a([attribute.href("/settings")], [html.text("Settings")]),
         html.a([attribute.href("/status")], [html.text("Status")]),
       ]),

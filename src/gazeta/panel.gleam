@@ -42,6 +42,10 @@ pub type Item {
     text: Option(String),
     /// A short figure: the number of a stat, the last column of a row.
     value: Option(String),
+    /// Where it comes from, such as the name of a site.
+    source: Option(String),
+    /// Neighbours with the same group share a heading.
+    group: Option(String),
     url: Option(String),
     image: Option(String),
   )
@@ -65,6 +69,8 @@ pub type Job {
     /// Today, in `timezone`.
     date: Date,
     timezone: String,
+    /// For types that show what Gazeta itself stores.
+    database: String,
   )
 }
 
@@ -92,12 +98,20 @@ pub fn spec(panel_type: PanelType) -> Spec(Collect) {
   panel_type.spec
 }
 
-pub const max_items = 100
+pub const max_items = 300
 
 const max_text = 10_000
 
 pub fn empty_item() -> Item {
-  Item(title: None, text: None, value: None, url: None, image: None)
+  Item(
+    title: None,
+    text: None,
+    value: None,
+    source: None,
+    group: None,
+    url: None,
+    image: None,
+  )
 }
 
 /// Ids name panels in the settings, the environment and URLs.
@@ -137,6 +151,8 @@ fn item_to_json(item: Item) -> Json {
       part("title", item.title),
       part("text", item.text),
       part("value", item.value),
+      part("source", item.source),
+      part("group", item.group),
       part("url", item.url),
       part("image", item.image),
     ]),
@@ -162,9 +178,11 @@ fn item_decoder() -> decode.Decoder(Item) {
   use title <- text_field("title")
   use text <- text_field("text")
   use value <- text_field("value")
+  use source <- text_field("source")
+  use group <- text_field("group")
   use url <- text_field("url")
   use image <- text_field("image")
-  decode.success(Item(title:, text:, value:, url:, image:))
+  decode.success(Item(title:, text:, value:, source:, group:, url:, image:))
 }
 
 /// An optional text; `null` and `""` count as missing.
@@ -232,7 +250,7 @@ pub fn check(panel: Panel) -> Result(Panel, String) {
   use <- bool.guard(panel.items == [], Error("items: must not be empty"))
   use <- bool.guard(
     list.length(panel.items) > max_items,
-    Error("items: more than 100"),
+    Error("items: more than 300"),
   )
   use Nil <- result.try(check_link("link", panel.link))
   list.try_each(panel.items, check_item) |> result.replace(panel)
@@ -241,11 +259,15 @@ pub fn check(panel: Panel) -> Result(Panel, String) {
 fn check_item(item: Item) -> Result(Nil, String) {
   use <- bool.guard(item == empty_item(), Error("items: one is empty"))
   use <- bool.guard(
-    [item.title, item.text, item.value]
+    [item.title, item.text, item.value, item.source, item.group]
       |> list.any(fn(text) { string.length(option.unwrap(text, "")) > max_text }),
     Error("items: a text is longer than 10000 characters"),
   )
-  use Nil <- result.try(check_link("url", item.url))
+  use Nil <- result.try(case item.url {
+    // An article of our own.
+    Some("/articles/" <> id) if id != "" -> Ok(Nil)
+    url -> check_link("url", url)
+  })
   case item.image {
     None -> Ok(Nil)
     Some(image) ->

@@ -13,7 +13,15 @@ pub fn a_panel_survives_json_test() {
   list.each(panel.displays, fn(display) {
     let made =
       Panel("T", display, Some("https://a.example"), [
-        Item(Some("a"), Some("b"), Some("c"), Some("http://b.example"), None),
+        Item(
+          Some("a"),
+          Some("b"),
+          Some("c"),
+          Some("s"),
+          Some("g"),
+          Some("http://b.example"),
+          None,
+        ),
       ])
     assert panel.from_json(json.to_string(panel.to_json(made))) == Ok(made)
   })
@@ -35,7 +43,7 @@ pub fn mistakes_are_explained_test() {
   let assert Error("items: " <> _) = with_item("{}")
   let assert Error("items.0.title: " <> _) = with_item("{\"title\":1}")
   let assert Error("items: " <> _) =
-    with_item(string.join(list.repeat("{\"text\":\"a\"}", 101), ","))
+    with_item(string.join(list.repeat("{\"text\":\"a\"}", 301), ","))
 }
 
 pub fn links_that_could_run_code_are_refused_test() {

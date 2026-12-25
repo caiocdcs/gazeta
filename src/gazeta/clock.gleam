@@ -40,6 +40,10 @@ fn zone_data() -> TzDatabase {
 @external(erlang, "gazeta_ffi", "once")
 fn once(key: String, make: fn() -> a) -> a
 
+pub fn unix_now() -> Int {
+  timestamp.to_unix_seconds_and_nanoseconds(timestamp.system_time()).0
+}
+
 /// Minutes since midnight as `06:30`.
 pub fn time_text(minutes: Int) -> String {
   let two = fn(number) {

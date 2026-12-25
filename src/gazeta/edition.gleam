@@ -1,6 +1,7 @@
 //// The day's edition: collecting its panels, putting them in order and
 //// publishing it. A panel that fails never holds up the others.
 
+import gazeta/article
 import gazeta/clock
 import gazeta/config.{type Config, type PanelConfig, Collected, Pushed}
 import gazeta/db
@@ -40,9 +41,12 @@ pub fn make(
   config: Config,
   date: Date,
 ) -> Result(Nil, sqlight.Error) {
+  use Nil <- result.try(
+    db.with(database, article.assign(_, date, clock.unix_now())),
+  )
   let #(ids, work) =
     config.panels(config)
-    |> list.filter_map(due(_, config, date))
+    |> list.filter_map(due(_, database, config, date))
     |> list.unzip
   let outcomes =
     together.run(work, panel_timeout_ms) |> list.map(result.flatten)
@@ -58,6 +62,7 @@ pub fn make(
 /// wrong fails with them, so that the status page can say so.
 fn due(
   entry: #(String, Result(PanelConfig, List(settings.Problem))),
+  database: String,
   config: Config,
   date: Date,
 ) -> Result(#(String, fn() -> Result(Panel, String)), Nil) {
@@ -67,7 +72,7 @@ fn due(
     Ok(panel) ->
       case is_shown(panel, date), panel.source {
         True, Collected(collect) ->
-          Ok(#(id, fn() { collect(job(config, id, date)) }))
+          Ok(#(id, fn() { collect(job(database, config, id, date)) }))
         True, Pushed | False, _ -> Error(Nil)
       }
   }
@@ -77,8 +82,8 @@ pub fn describe(problems: List(settings.Problem)) -> String {
   list.map(problems, settings.describe) |> string.join("; ")
 }
 
-pub fn job(config: Config, id: String, date: Date) -> Job {
-  Job(id:, date:, timezone: config.general.timezone)
+pub fn job(database: String, config: Config, id: String, date: Date) -> Job {
+  Job(id:, date:, timezone: config.general.timezone, database:)
 }
 
 /// Stores what a panel gave. A failure keeps the day's last good answer.

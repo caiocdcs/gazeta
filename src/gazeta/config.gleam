@@ -5,6 +5,7 @@
 import envoy
 import gazeta/clock
 import gazeta/db
+import gazeta/greader
 import gazeta/panel.{type Collect}
 import gazeta/panel/registry
 import gazeta/settings.{
@@ -51,6 +52,7 @@ pub type Config {
     /// Both layers together, not yet read.
     all: Table,
     general: General,
+    reader: Option(Reader),
   )
 }
 
@@ -63,6 +65,11 @@ pub type General {
     layout: List(String),
     api_key: Option(String),
   )
+}
+
+/// The feed reader to sync with.
+pub type Reader {
+  Reader(account: greader.Account, sync_minutes: Int)
 }
 
 pub type PanelConfig {
@@ -198,6 +205,51 @@ fn api_key() -> settings.Kind(String) {
       Error(
         "needs at least 24 characters, such as `openssl rand -hex 24` gives",
       )
+  }
+}
+
+/// Without an address there is no reader.
+pub fn reader_spec() -> Spec(Option(Reader)) {
+  use url <- settings.optional(
+    "url",
+    settings.url(),
+    "Google Reader API address, such as https://rss.example.org/api/greader.php",
+  )
+  use user <- settings.default("user", settings.text(), "Your user there", "")
+  use password <- settings.default(
+    "password",
+    settings.secret(),
+    "The API password, which FreshRSS keeps apart from your own",
+    "",
+  )
+  use sync_minutes <- settings.default(
+    "sync_minutes",
+    at_least_one(),
+    "Minutes between syncs",
+    "15",
+  )
+  settings.done(
+    option.map(url, fn(url) {
+      Reader(
+        greader.Account(url: trim_slash(url), user:, password:),
+        sync_minutes:,
+      )
+    }),
+  )
+}
+
+fn at_least_one() -> settings.Kind(Int) {
+  use number <- settings.refine(settings.whole(), 1)
+  case number >= 1 {
+    True -> Ok(number)
+    False -> Error("must be 1 or more")
+  }
+}
+
+fn trim_slash(url: String) -> String {
+  case string.ends_with(url, "/") {
+    True -> string.drop_end(url, 1)
+    False -> url
   }
 }
 
@@ -358,7 +410,15 @@ fn describe_toml_error(error: tom.ParseError) -> String {
 /// UI may still provide it, and the status page shows it.
 fn problems(fixed: Table) -> List(Problem) {
   let general =
-    problems_of(general_spec(), dict.delete(fixed, "panels"), ["settings"])
+    problems_of(general_spec(), dict.drop(fixed, ["panels", "reader"]), [
+      "settings",
+    ])
+  let reader = case dict.get(fixed, "reader") {
+    Error(Nil) -> []
+    Ok(Table(values)) ->
+      problems_of(reader_spec(), values, ["settings", "reader"])
+    Ok(_) -> [Problem(["settings", "reader"], Invalid("must be a table"))]
+  }
   let panels = case dict.get(fixed, "panels") {
     Error(Nil) -> []
     Ok(Table(panels)) ->
@@ -375,7 +435,7 @@ fn problems(fixed: Table) -> List(Problem) {
       })
     Ok(_) -> [Problem(["settings", "panels"], Invalid("must be a table"))]
   }
-  list.append(general, panels)
+  list.flatten([general, reader, panels])
 }
 
 fn problems_of(
@@ -384,6 +444,7 @@ fn problems_of(
   path: List(String),
 ) -> List(Problem) {
   let has_type = dict.has_key(values, "type")
+  let is_panel = list.contains(path, "panels")
   case settings.read(spec, values) {
     Ok(_) -> []
     Error(problems) ->
@@ -391,7 +452,7 @@ fn problems_of(
         case problem.reason {
           Missing -> False
           // Which settings exist depends on a type the UI may provide.
-          settings.Unknown -> has_type || list.length(path) == 1
+          settings.Unknown -> has_type || !is_panel
           Invalid(_) -> True
         }
       })
@@ -426,7 +487,15 @@ pub fn current(boot: Boot, conn: Connection) -> Result(Config, sqlight.Error) {
 pub fn from_layers(fixed: Table, saved: Table) -> Config {
   let all = settings.merge(saved, fixed)
   // Lenient: something saved by another version must not stop the app.
-  Config(fixed:, all:, general: settings.read_leniently(general_spec(), all))
+  Config(
+    fixed:,
+    all:,
+    general: settings.read_leniently(general_spec(), all),
+    reader: settings.read_leniently(
+      reader_spec(),
+      settings.table(all, "reader"),
+    ),
+  )
 }
 
 /// Whether the file or the environment sets this, so the UI can't.

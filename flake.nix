@@ -115,7 +115,11 @@
         checks = {
           inherit gazeta;
           fmt = gleamCheck "fmt" "gleam format --check src test dev";
-          test = gleamCheck "test" "gleam test";
+          # Erlang wants CA certificates before any request, even over http.
+          test = gleamCheck "test" ''
+            export ERL_FLAGS="-public_key cacerts_path '\"${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt\"'"
+            gleam test
+          '';
         };
 
         devShells.default = pkgs.mkShell {

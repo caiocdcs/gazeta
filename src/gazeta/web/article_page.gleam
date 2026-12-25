@@ -1,0 +1,163 @@
+//// `/articles/<id>` and `/saved`.
+
+import gazeta/article.{type Article}
+import gazeta/clock
+import gazeta/config.{type Config}
+import gazeta/greader.{type Mark, Read, Star}
+import gazeta/html as feed_html
+import gazeta/panel/news
+import gazeta/web
+import gazeta/web/edition_page
+import gazeta/web/html_view
+import gazeta/web/layout
+import gleam/http
+import gleam/http/request
+import gleam/list
+import gleam/option.{None, Some}
+import gleam/string
+import gleam/time/timestamp
+import lustre/attribute.{class}
+import lustre/element.{type Element}
+import lustre/element/html
+import sqlight.{type Connection}
+import wisp.{type Request, type Response}
+
+/// Opening an article marks it as read, but not when the browser only
+/// loads it ahead.
+pub fn show(
+  req: Request,
+  conn: Connection,
+  config: Config,
+  id: String,
+) -> Response {
+  use <- wisp.require_method(req, http.Get)
+  use found <- web.try_db(article.find(conn, id))
+  case found {
+    Error(Nil) -> wisp.not_found()
+    Ok(article) -> {
+      let ahead =
+        request.get_header(req, "sec-purpose") |> is_prefetch
+        || list.key_find(wisp.get_query(req), "keep") == Ok("unread")
+      use Nil <- web.try_db(case ahead {
+        True -> Ok(Nil)
+        False -> article.mark(conn, id, Read, True)
+      })
+      view(article, config)
+    }
+  }
+}
+
+fn is_prefetch(purpose: Result(String, Nil)) -> Bool {
+  case purpose {
+    Ok(purpose) -> string.contains(purpose, "prefetch")
+    Error(Nil) -> False
+  }
+}
+
+/// POST /articles/<id>/<star|unstar|unread>
+pub fn mark(
+  req: Request,
+  conn: Connection,
+  id: String,
+  action: String,
+) -> Response {
+  use <- wisp.require_method(req, http.Post)
+  let to = article.path(id)
+  let change = fn(mark: Mark, value, to) {
+    use Nil <- web.try_db(article.mark(conn, id, mark, value))
+    wisp.redirect(to)
+  }
+  case action {
+    "star" -> change(Star, True, to)
+    "unstar" -> change(Star, False, to)
+    "unread" -> change(Read, False, to <> "?keep=unread")
+    _ -> wisp.not_found()
+  }
+}
+
+/// GET /saved: every starred article.
+pub fn saved(conn: Connection, config: Config) -> Response {
+  use articles <- web.try_db(article.starred(conn))
+  layout.page("Saved", config.general.title, [
+    html.h1([], [html.text("Saved")]),
+    case articles {
+      [] ->
+        html.p([class("empty")], [
+          html.text("Star an article to keep it here and in your reader."),
+        ])
+      _ ->
+        html.ul(
+          [class("lines")],
+          list.map(articles, fn(article) {
+            html.li([], [
+              html.a([attribute.href(article.path(article.id))], [
+                html.text(news.title(article)),
+              ]),
+              html.text(" "),
+              html.span([class("source")], [html.text(article.source)]),
+            ])
+          }),
+        )
+    },
+  ])
+}
+
+fn view(article: Article, config: Config) -> Response {
+  let title = news.title(article)
+  let date =
+    clock.at(
+      timestamp.from_unix_seconds(article.published),
+      config.general.timezone,
+    ).date
+  let byline =
+    [Some(article.source), article.author, Some(edition_page.long_date(date))]
+    |> option.values
+    |> list.filter(fn(part) { part != "" })
+    |> string.join(" · ")
+  let body = feed_html.clean(article.content, article.url)
+  layout.page(title, config.general.title, [
+    html.article([class("article")], [
+      html.h1([], [html.text(title)]),
+      html.p([class("source")], [html.text(byline)]),
+      actions(article),
+      case body {
+        [] ->
+          html.p([class("empty")], [
+            html.text("The feed has no text for this article."),
+          ])
+        _ -> html.div([class("body")], html_view.view(body))
+      },
+    ]),
+  ])
+}
+
+fn actions(article: Article) -> Element(a) {
+  let button = fn(action, label) {
+    html.form(
+      [
+        attribute.method("post"),
+        attribute.action(article.path(article.id) <> "/" <> action),
+      ],
+      [html.button([class("quiet")], [html.text(label)])],
+    )
+  }
+  html.div([class("actions")], [
+    case article.url {
+      Some(url) ->
+        html.a(
+          [
+            class("button"),
+            attribute.href(url),
+            attribute.rel("noreferrer noopener"),
+          ],
+          [html.text("Read the original")],
+        )
+      None -> element.none()
+    },
+    case article.starred {
+      True -> button("unstar", "Remove from saved")
+      False -> button("star", "Save")
+    },
+    button("unread", "Mark unread"),
+  ])
+}

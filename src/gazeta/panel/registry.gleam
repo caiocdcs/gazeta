@@ -2,12 +2,14 @@
 
 import gazeta/panel.{type PanelType}
 import gazeta/panel/http
+import gazeta/panel/news
 import gazeta/panel/weather
 import gleam/list
 
 pub fn all() -> List(PanelType) {
   [
     http.panel_type(),
+    news.panel_type(),
     weather.panel_type(),
     // new panels go above this line
   ]

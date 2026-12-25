@@ -4,8 +4,16 @@ data_dir = "build/demo"
 
 [settings]
 publish_at = "00:00"
-layout = ["weather", "status"]
+layout = ["weather", "news", "status"]
 api_key = "demo-key-for-local-use-only"
+
+[settings.reader]
+url = "http://127.0.0.1:8001/greader"
+user = "demo"
+password = "demo"
+
+[settings.panels.news]
+type = "news"
 
 [settings.panels.weather]
 type = "weather"

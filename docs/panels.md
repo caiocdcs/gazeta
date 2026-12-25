@@ -54,7 +54,7 @@ with a default only when it is a public service.
 | `title` | required | up to 200 characters |
 | `display` | `"list"` | how the items look, see below |
 | `link` | | where the title leads |
-| `items` | required | 1 to 100 of them |
+| `items` | required | 1 to 300 of them |
 
 Every part of an item is optional, but it needs at least one:
 
@@ -63,6 +63,8 @@ Every part of an item is optional, but it needs at least one:
 | `title` | |
 | `text` | plain text; a blank line starts a paragraph |
 | `value` | a short figure, such as `"61%"` or a year |
+| `source` | where it comes from, such as the name of a site |
+| `group` | neighbours with the same group share a heading |
 | `url` | where the item leads |
 | `image` | an `https://` address, or the image itself as `data:image/png;base64,…` (JPEG, PNG, WebP or GIF) |
 

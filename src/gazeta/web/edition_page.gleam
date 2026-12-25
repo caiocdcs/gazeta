@@ -1,5 +1,6 @@
 //// `/` and `/YYYY-MM-DD`: a day's edition.
 
+import gazeta/article
 import gazeta/clock
 import gazeta/config.{type Config}
 import gazeta/edition
@@ -45,6 +46,7 @@ pub fn publish(req: Request, ctx: Context, config: Config) -> Response {
 fn show(conn: Connection, config: Config, date: Date) -> Response {
   use entries <- web.try_db(edition.entries(conn, date))
   use #(before, after) <- web.try_db(edition.neighbours(conn, date))
+  use #(articles, unread) <- web.try_db(article.count(conn, date))
   let site = config.general.title
   let panels = edition.arrange(entries, config, date)
   layout.page(long_date(date), site, [
@@ -67,7 +69,46 @@ fn show(conn: Connection, config: Config, date: Date) -> Response {
           list.map(panels, fn(entry) { panel_view.view(entry.0, entry.1) }),
         )
     },
+    finish_view(date, articles, unread),
   ])
+}
+
+/// POST /YYYY-MM-DD/finish: marks the edition's articles as read.
+pub fn finish(req: Request, conn: Connection, date: Date) -> Response {
+  use <- wisp.require_method(req, http.Post)
+  use Nil <- web.try_db(article.finish(conn, date))
+  wisp.redirect("/" <> calendar.to_rfc3339_full_date(date))
+}
+
+fn finish_view(date: Date, articles: Int, unread: Int) -> Element(a) {
+  let day = "/" <> calendar.to_rfc3339_full_date(date)
+  case articles, unread {
+    0, _ -> element.none()
+    _, 0 ->
+      html.p([class("finished")], [
+        html.text("That's all. You have finished this edition."),
+      ])
+    _, _ ->
+      html.form(
+        [
+          class("finished"),
+          attribute.method("post"),
+          attribute.action(day <> "/finish"),
+        ],
+        [
+          html.button([], [html.text("Finish this edition")]),
+          html.small([], [
+            html.text(case unread {
+              1 -> "Marks 1 article as read, also in your reader."
+              _ ->
+                "Marks "
+                <> int.to_string(unread)
+                <> " articles as read, also in your reader."
+            }),
+          ]),
+        ],
+      )
+  }
 }
 
 fn welcome(config: Config) -> Response {

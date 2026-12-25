@@ -1,7 +1,8 @@
 //// Draws a panel, one way per display.
 
 import gazeta/panel.{
-  type Item, type Panel, Cards, Listed, Paragraphs, Picture, Rows, Stats,
+  type Display, type Item, type Panel, Cards, Item, Listed, Paragraphs, Picture,
+  Rows, Stats,
 }
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -18,19 +19,32 @@ pub fn view(id: String, panel: Panel) -> Element(a) {
     ],
     [
       html.h2([], [linked(panel.link, [html.text(panel.title)])]),
-      items(panel),
+      ..list.chunk(panel.items, fn(item) { item.group })
+      |> list.map(group(panel.display, _))
     ],
   )
 }
 
-fn items(panel: Panel) -> Element(a) {
-  case panel.display {
-    Paragraphs -> html.div([], list.map(panel.items, text_item))
-    Listed -> html.ul([], list.map(panel.items, list_item))
-    Cards -> html.ul([], list.map(panel.items, card))
-    Picture -> html.div([], list.map(panel.items, picture))
-    Stats -> html.dl([], list.map(panel.items, stat))
-    Rows -> html.table([], [html.tbody([], list.map(panel.items, row))])
+/// Neighbouring items of one group, under its heading if it has one.
+fn group(display: Display, items: List(Item)) -> Element(a) {
+  case items {
+    [Item(group: Some(name), ..), ..] ->
+      html.div([class("group")], [
+        html.h3([], [html.text(name)]),
+        view_items(display, items),
+      ])
+    _ -> view_items(display, items)
+  }
+}
+
+fn view_items(display: Display, items: List(Item)) -> Element(a) {
+  case display {
+    Paragraphs -> html.div([], list.map(items, text_item))
+    Listed -> html.ul([], list.map(items, list_item))
+    Cards -> html.ul([], list.map(items, card))
+    Picture -> html.div([], list.map(items, picture))
+    Stats -> html.dl([], list.map(items, stat))
+    Rows -> html.table([], [html.tbody([], list.map(items, row))])
   }
 }
 
@@ -38,27 +52,26 @@ fn text_item(item: Item) -> Element(a) {
   html.div([class("item")], [
     image(item),
     heading(item),
+    source(item),
     paragraphs(item.text),
     maybe(item.value, fn(value) { html.p([class("value")], [html.text(value)]) }),
   ])
 }
 
 fn list_item(item: Item) -> Element(a) {
-  html.li([class("item")], [
+  let is_line = item.text == None && item.value == None
+  html.li([attribute.classes([#("item", True), #("line", is_line)])], [
     maybe(item.value, fn(value) {
       html.span([class("value")], [html.text(value)])
     }),
-    html.div([], [
-      case item.title, item.text {
-        // Without a title the text itself is the link.
-        None, Some(text) -> html.p([], [linked(item.url, [html.text(text)])])
-        _, _ ->
-          element.fragment([
-            heading(item),
-            paragraphs(item.text),
-          ])
-      },
-    ]),
+    html.div([], case item.title, item.text {
+      // Without a title the text itself is the link.
+      None, Some(text) -> [
+        html.p([], [linked(item.url, [html.text(text)])]),
+        source(item),
+      ]
+      _, _ -> [heading(item), source(item), paragraphs(item.text)]
+    }),
   ])
 }
 
@@ -66,6 +79,7 @@ fn card(item: Item) -> Element(a) {
   html.li([class("item")], [
     linked_image(item),
     heading(item),
+    source(item),
     paragraphs(item.text),
     maybe(item.value, fn(value) { html.p([class("value")], [html.text(value)]) }),
   ])
@@ -74,7 +88,7 @@ fn card(item: Item) -> Element(a) {
 fn picture(item: Item) -> Element(a) {
   html.figure([class("item")], [
     linked_image(item),
-    html.figcaption([], [heading(item), paragraphs(item.text)]),
+    html.figcaption([], [heading(item), source(item), paragraphs(item.text)]),
   ])
 }
 
@@ -107,6 +121,12 @@ fn row(item: Item) -> Element(a) {
 fn heading(item: Item) -> Element(a) {
   maybe(item.title, fn(title) {
     html.h3([], [linked(item.url, [html.text(title)])])
+  })
+}
+
+fn source(item: Item) -> Element(a) {
+  maybe(item.source, fn(source) {
+    html.p([class("source")], [html.text(source)])
   })
 }
 

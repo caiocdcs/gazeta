@@ -12,16 +12,20 @@ pub fn run(work: List(fn() -> a), timeout_ms: Int) -> List(Result(a, String)) {
   let deadline = clock.monotonic_ms() + timeout_ms
   list.map(work, start)
   |> list.map(fn(running) {
-    let #(pid, selector) = running
+    let #(pid, monitor, selector) = running
     let left = case deadline - clock.monotonic_ms() {
       left if left > 0 -> left
       _ -> 0
     }
-    process.selector_receive(selector, left)
-    |> result.lazy_unwrap(fn() {
-      process.kill(pid)
-      Error("took too long")
-    })
+    let outcome =
+      process.selector_receive(selector, left)
+      |> result.lazy_unwrap(fn() {
+        process.kill(pid)
+        Error("took too long")
+      })
+    // Or its end would arrive later, as a message nobody expects.
+    process.demonitor_process(monitor)
+    outcome
   })
 }
 
@@ -33,5 +37,5 @@ fn start(work: fn() -> a) {
     process.new_selector()
     |> process.select_map(done, Ok)
     |> process.select_specific_monitor(monitor, fn(_) { Error("crashed") })
-  #(pid, selector)
+  #(pid, monitor, selector)
 }

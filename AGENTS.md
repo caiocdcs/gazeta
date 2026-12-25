@@ -13,7 +13,9 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - `src/gazeta/panel.gleam`: the `Panel` data every panel gives, and `PanelType`, the one abstraction.
 - `src/gazeta/panel/`: one module per built-in type, listed in `registry.gleam`. Start one with `just new-panel <name>`.
 - `src/gazeta/settings.gleam`: `Spec`, which reads settings into a record and describes their form. `config.gleam`: where they come from.
-- `src/gazeta/edition.gleam`: collects, orders, publishes. `press.gleam`: when.
+- `src/gazeta/edition.gleam`: collects, orders, publishes. `press.gleam`: when, and when to sync.
+- `src/gazeta/greader.gleam`: the Google Reader API. `sync.gleam`: keeps `article.gleam` and `feed.gleam` the same as there.
+- `src/gazeta/html.gleam`: cleans HTML from feeds; everything shown from a feed goes through it.
 - `src/gazeta/web/`: pages and the API.
 - `dev/`: the fake server used by `just dev` and the tests.
 

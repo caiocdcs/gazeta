@@ -71,8 +71,8 @@ url = \"" <> url <> "/forecast\"
   assert list.map(entries, fn(entry) { #(entry.id, reason(entry)) })
     == [
       #("a-broken", Some("not valid JSON")),
-      // The host, never the path.
-      #("b-missing", Some("127.0.0.1 answered HTTP 404")),
+      // Never the address.
+      #("b-missing", Some("the server answered HTTP 404")),
       #("c-incomplete", Some("latitude: is required; longitude: is required")),
       #("d-fine", None),
       #("weather", None),
@@ -129,4 +129,8 @@ pub fn work_that_crashes_or_hangs_is_contained_test() {
       300,
     )
     == [Ok(1), Error("crashed"), Error("took too long"), Ok(4)]
+  // Nothing is left behind for whoever asked.
+  let leftover =
+    process.new_selector() |> process.select_other(fn(message) { message })
+  assert process.selector_receive(leftover, 50) == Error(Nil)
 }

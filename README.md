@@ -4,10 +4,12 @@ A self-hosted daily newspaper made of panels. Once a day it collects what you ca
 finish.
 
 - **Everything is a panel.** Weather, a status table, last night's backups. Add your own with one `curl`.
+- **News from your feeds.** Reads from FreshRSS, Miniflux or any Google Reader API server. Blogs that post rarely come
+  first, and what you read or save is marked there too.
 - **Everything is a setting.** In the UI, a config file or the environment, including every address it calls.
 - **Easy to run.** One service with SQLite and nothing else.
 
-Early days: news from your feed reader and AI summaries are next.
+Early days: AI summaries are next.
 
 ## Try it
 

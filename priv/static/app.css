@@ -90,3 +90,32 @@ button.danger { color: var(--accent); border-color: var(--accent); }
 .declared li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
 .errors { border-left: 3px solid var(--accent); padding: .25rem 0 .25rem 1rem; margin: 1rem 0; font-family: var(--sans); }
 .new-key code { display: block; padding: .5rem 0; user-select: all; }
+
+.source { color: var(--soft); font: .85rem/1.5 var(--sans); margin: 0; }
+.group { margin-top: 2rem; }
+.group > h3 { padding-bottom: .4rem; margin-bottom: .75rem; border-bottom: 1px solid var(--rule); }
+.panel-list .line { display: block; margin: 0 0 .7rem; }
+.line h3 { display: inline; font-weight: 400; margin-right: .6rem; }
+.line .source { display: inline; }
+.panel a:visited { color: var(--soft); }
+.lines li { margin: 0 0 .7rem; }
+.finished { margin: 3.5rem 0 0; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+.finished small { display: block; margin-top: .6rem; }
+
+.article h1 { margin-top: 2.5rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0 2rem; font-family: var(--sans); font-size: .95rem; }
+.actions form { margin: 0; }
+.actions button, .button { padding: .4rem .85rem; font-size: .95rem; }
+.button { border: 1px solid var(--soft); border-radius: 4px; text-decoration: none; }
+.body { font-size: 1.125rem; line-height: 1.7; }
+.body p, .body ul, .body ol, .body pre, .body blockquote, .body figure, .body table { margin: 0 0 1.2rem; }
+.body ul { list-style: disc; padding-left: 1.4rem; }
+.body ol { padding-left: 1.4rem; }
+.body blockquote { padding-left: 1.1rem; border-left: 3px solid var(--rule); }
+.body figcaption { color: var(--soft); font-size: .95rem; }
+.body pre { overflow-x: auto; padding: 1rem; background: var(--field); border: 1px solid var(--rule); font-size: .9rem; line-height: 1.5; }
+.body table { display: block; overflow-x: auto; }
+
+fieldset { border: 0; padding: 0; margin: 0 0 2rem; min-width: 0; }
+legend { font: 700 1.15rem var(--serif); margin-bottom: .75rem; }
+.feed { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.5rem; align-items: center; font-weight: 400; }

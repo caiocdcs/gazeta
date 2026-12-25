@@ -1,6 +1,7 @@
 //// Request context and what every request goes through.
 
 import gazeta/account
+import gazeta/clock
 import gazeta/config.{type Boot, type Config, Proxy}
 import gazeta/db
 import gazeta/rate_limit
@@ -14,7 +15,6 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
-import gleam/time/timestamp
 import gleam/uri
 import sqlight.{type Connection}
 import wisp.{type Request, type Response}
@@ -157,7 +157,7 @@ pub fn require_owner(
       use signed_in <- try_db(account.is_session(
         conn,
         session_token(req),
-        unix_now(),
+        clock.unix_now(),
       ))
       use <- bool.lazy_guard(signed_in, next)
       use exists <- try_db(account.exists(conn))
@@ -207,8 +207,4 @@ pub fn session_token(req: Request) -> String {
 
 pub fn with_status(res: Response, status: Int) -> Response {
   response.Response(..res, status:)
-}
-
-pub fn unix_now() -> Int {
-  timestamp.to_unix_seconds_and_nanoseconds(timestamp.system_time()).0
 }
