@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-12-26
+
 ### Added
 
 - Daily edition made of panels, with past days, a layout and weekdays per panel.
