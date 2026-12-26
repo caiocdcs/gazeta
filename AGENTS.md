@@ -20,6 +20,7 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - `src/gazeta/html.gleam`: cleans HTML from feeds; everything shown from a feed goes through it.
 - `src/gazeta/web/`: pages and the API.
 - `src/gazeta/theme.gleam`: finds themes. `priv/static/base.css`: what goes where. `priv/themes/<name>/`: how it looks.
+- `nix/module.nix`: `services.gazeta`. The container image is in `flake.nix`.
 - `dev/`: the fake server used by `just dev` and the tests.
 
 ## Rules

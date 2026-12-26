@@ -23,4 +23,5 @@ All notable changes to this project are documented here. The format follows
 - Panels for your calendars (`calendar`), this day in other years (`history`), Wikipedia's article or picture of the day
   (`wikipedia`), any RSS or Atom feed (`feed`) and an old article you never read (`archive`).
 - Keyboard shortcuts; press `?` to see them.
+- A NixOS module (`services.gazeta`) and a container image.
 - `source`, `group` and `links` on panel items.

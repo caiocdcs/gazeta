@@ -13,8 +13,6 @@ finish.
 - **Everything is a setting.** In the UI, a config file or the environment, including every address it calls.
 - **Easy to run.** One service with SQLite and nothing else.
 
-Early days: packages for NixOS and containers are next.
-
 ## Try it
 
 ```sh
@@ -31,6 +29,37 @@ nix run
 ```
 
 Open <http://localhost:8000> right away: the first browser to get there creates the account. Data goes to `./data`.
+
+### On NixOS
+
+```nix
+{
+  inputs.gazeta.url = "git+https://…";   # this repository
+
+  # in the machine's modules:
+  imports = [ gazeta.nixosModules.default ];
+  services.gazeta = {
+    enable = true;
+    environmentFile = "/run/secrets/gazeta.env";   # GAZETA_SETTINGS__READER__PASSWORD=…
+    settings = {
+      public_url = "https://news.example.org";
+      settings.timezone = "Europe/Paris";
+    };
+  };
+}
+```
+
+`settings` takes everything in `gazeta.example.toml`; [nix/module.nix](nix/module.nix) has the other options.
+
+### In a container
+
+`just container` builds the image on Linux and loads it into Docker. Then follow
+[compose.example.yml](compose.example.yml).
+
+### Backups
+
+Everything is in the data folder. Copy the database with `sqlite3 gazeta.db ".backup copy.db"`; a plain copy of the file
+can miss the latest changes while Gazeta runs.
 
 ## Configure it
 

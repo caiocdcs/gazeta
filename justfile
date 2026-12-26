@@ -55,6 +55,11 @@ ci:
 nix-build:
     nix build
 
+# Build the container image and load it into Docker (on Linux)
+container:
+    nix build .#container --out-link result-container
+    ./result-container | docker load
+
 # Remove build artifacts
 clean:
     rm -rf build result

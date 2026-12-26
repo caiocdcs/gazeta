@@ -1,0 +1,28 @@
+# Copy to compose.yml. Until there is a published image, build it with Nix:
+#
+#   just container       # loads gazeta:latest into Docker
+#   mkdir -p data        # else Docker creates it owned by root
+#   docker compose up -d
+#
+# and open http://localhost:8000 right away: the first browser to open it
+# creates the account. It runs as 1000:1000; change `user:` if `id -u` says
+# otherwise.
+
+services:
+  gazeta:
+    image: gazeta:latest
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+      # Optional: settings in a file, see gazeta.example.toml. Keep
+      # data_dir = "/data" in it.
+      # - ./gazeta.toml:/gazeta.toml:ro
+    environment:
+      # Anything in gazeta.example.toml works as GAZETA_*, and is then locked
+      # in the UI.
+      GAZETA_PUBLIC_URL: http://localhost:8000
+      # GAZETA_SETTINGS__TIMEZONE: Europe/Paris
+      # GAZETA_SETTINGS__READER__PASSWORD: ${READER_PASSWORD}
+    user: "1000:1000"
+    restart: unless-stopped

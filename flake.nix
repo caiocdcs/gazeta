@@ -8,18 +8,24 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       flake-utils,
       ...
     }:
-    flake-utils.lib.eachDefaultSystem (
+    {
+      # `services.gazeta`; see nix/module.nix.
+      nixosModules.default = import ./nix/module.nix self;
+    }
+    // flake-utils.lib.eachDefaultSystem (
       system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
         inherit (pkgs) lib;
-        inherit (pkgs.beamPackages) erlang;
+        # Without the graphical tools, which need a gigabyte.
+        inherit (pkgs.beamMinimalPackages) erlang;
         # esqlite builds its SQLite NIF with the `pc` rebar3 plugin.
-        rebar3 = pkgs.rebar3WithPlugins { globalPlugins = [ pkgs.beamPackages.pc ]; };
+        rebar3 = pkgs.rebar3WithPlugins { globalPlugins = [ pkgs.beamMinimalPackages.pc ]; };
 
         # Finds the article in a web page.
         trafilatura = pkgs.python3Packages.trafilatura;
@@ -101,7 +107,13 @@
               cp -r build/erlang-shipment $out/lib/gazeta
               makeWrapper $out/lib/gazeta/entrypoint.sh $out/bin/gazeta \
                 --add-flags run \
-                --prefix PATH : ${lib.makeBinPath [ erlang trafilatura ]}
+                --prefix PATH : ${
+                  lib.makeBinPath [
+                    erlang
+                    trafilatura
+                    pkgs.coreutils
+                  ]
+                }
               runHook postInstall
             '';
             meta = {
@@ -111,20 +123,81 @@
             };
           }
         );
+
+        # Loaded into Docker or Podman by `just container`.
+        container = pkgs.dockerTools.streamLayeredImage {
+          name = "gazeta";
+          tag = "latest";
+          contents = [
+            pkgs.dockerTools.caCertificates
+            # Starts trafilatura.
+            pkgs.dockerTools.binSh
+          ];
+          extraCommands = "mkdir -m 1777 tmp data";
+          config = {
+            Entrypoint = [ (lib.getExe gazeta) ];
+            Env = [
+              "GAZETA_DATA_DIR=/data"
+              "HOME=/tmp"
+              "LANG=C.UTF-8"
+            ];
+            User = "1000:1000";
+            ExposedPorts."8000/tcp" = { };
+            Volumes."/data" = { };
+          };
+        };
+
+        # The service of a machine with the module, to see that it builds.
+        nixos = nixpkgs.lib.nixosSystem {
+          modules = [
+            self.nixosModules.default
+            {
+              nixpkgs.hostPlatform = system;
+              system.stateVersion = "26.11";
+              services.gazeta = {
+                enable = true;
+                settings.settings.panels.news.type = "news";
+              };
+            }
+          ];
+        };
       in
       {
-        packages.default = gazeta;
+        packages = {
+          default = gazeta;
+        }
+        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { inherit container; };
 
         apps.default = flake-utils.lib.mkApp { drv = gazeta; };
 
         checks = {
           inherit gazeta;
+          # The package starts, and is ready to serve.
+          start =
+            pkgs.runCommand "gazeta-start"
+              {
+                nativeBuildInputs = [ pkgs.curl ];
+                __darwinAllowLocalNetworking = true;
+              }
+              ''
+                                # In an empty environment: a container has no programs of its own.
+                env --ignore-environment HOME=$TMPDIR GAZETA_DATA_DIR=$TMPDIR/data \
+                  GAZETA_LISTEN=127.0.0.1:18473 ${lib.getExe gazeta} & running=$!
+                curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-connrefused \
+                  http://127.0.0.1:18473/health/ready
+                kill $running
+                touch $out
+              '';
           fmt = gleamCheck "fmt" "gleam format --check src test dev";
           # Erlang wants CA certificates before any request, even over http.
           test = gleamCheck "test" ''
             export ERL_FLAGS="-public_key cacerts_path '\"${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt\"'"
             gleam test
           '';
+        }
+        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          inherit container;
+          module = nixos.config.systemd.units."gazeta.service".unit;
         };
 
         devShells.default = pkgs.mkShell {
