@@ -249,7 +249,8 @@ pub fn order(
   list.append(placed, rest)
 }
 
-fn place(id: String, panel: Panel, width: config.Width) -> Placed {
+/// A panel at the width it was given, or the usual one for its display.
+pub fn place(id: String, panel: Panel, width: config.Width) -> Placed {
   let is_wide = case width, panel.display {
     config.Wide, _ -> True
     config.Narrow, _ -> False

@@ -8,8 +8,8 @@ data/themes/evening/theme.css
 data/themes/evening/some-font.woff2
 ```
 
-`just new-theme evening` makes one to start from. Restart Gazeta, then choose it in **Settings, Appearance**, or in the
-config file:
+`just new-theme evening` makes one to start from. **Settings, Appearance** lists it at once, with a
+preview that has one of everything. Choose it there, or in the config file:
 
 ```toml
 [settings.appearance]

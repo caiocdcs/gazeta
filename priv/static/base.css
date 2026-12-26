@@ -93,8 +93,8 @@
   .panel { position: relative; min-width: 0; }
   .panel h2 { margin: 0 0 .9rem; }
   .row h2 { margin: 0 0 .4rem; font-size: 1.25em; }
-  .panel h2 a, .panel h3 a { text-decoration: none; }
-  .panel h2 a:hover, .panel h3 a:hover { text-decoration: underline; }
+  .panel :is(h2, h3, dt, th) a { text-decoration: none; }
+  .panel :is(h2, h3, dt, th) a:hover { text-decoration: underline; }
   .panel a:visited { color: color-mix(in oklab, var(--ink) 62%, var(--paper)); }
   .panel p { margin: .3rem 0 0; }
   .panel ul:not(.links) > li { break-inside: avoid; }

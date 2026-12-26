@@ -48,37 +48,51 @@ fn show(conn: Connection, config: Config, date: Date) -> Response {
   use number <- web.try_db(edition.number(conn, date))
   use #(before, after) <- web.try_db(edition.neighbours(conn, date))
   use #(articles, unread) <- web.try_db(article.count(conn, date))
-  let dateline =
-    html.div([class("dateline")], [
-      html.span([class("number")], [
-        html.text("Number " <> int.to_string(number)),
-      ]),
-      html.h2([], [html.text(long_date(date))]),
-      html.nav([attribute.attribute("aria-label", "Days")], [
-        day_link(before, "Previous day", "prev"),
-        day_link(after, "Next day", "next"),
-      ]),
-    ])
   let stamp = case articles > 0 && unread == 0 {
     True -> stamp(date)
     False -> element.none()
   }
-  layout.front(long_date(date), config, [stamp, dateline], [
-    case edition.arrange(entries, config, date) {
-      [] ->
-        html.p([class("empty")], [
-          html.text("Nothing in this edition. "),
-          html.a([attribute.href("/status")], [html.text("See why")]),
-        ])
-      panels ->
-        html.div(
-          [class("panels")],
-          list.chunk(panels, fn(placed) { placed.is_wide })
-            |> list.flat_map(in_rows),
-        )
-    },
-    finish_view(date, articles, unread),
+  layout.front(
+    long_date(date),
+    config,
+    [stamp, dateline(number, date, before, after)],
+    [
+      case edition.arrange(entries, config, date) {
+        [] ->
+          html.p([class("empty")], [
+            html.text("Nothing in this edition. "),
+            html.a([attribute.href("/status")], [html.text("See why")]),
+          ])
+        panels -> panels_view(panels)
+      },
+      finish_view(date, articles, unread),
+    ],
+  )
+}
+
+pub fn dateline(
+  number: Int,
+  date: Date,
+  before: Option(Date),
+  after: Option(Date),
+) -> Element(a) {
+  html.div([class("dateline")], [
+    html.span([class("number")], [
+      html.text("Number " <> int.to_string(number)),
+    ]),
+    html.h2([], [html.text(long_date(date))]),
+    html.nav([attribute.attribute("aria-label", "Days")], [
+      day_link(before, "Previous day", "prev"),
+      day_link(after, "Next day", "next"),
+    ]),
   ])
+}
+
+pub fn panels_view(panels: List(Placed)) -> Element(a) {
+  html.div(
+    [class("panels")],
+    list.chunk(panels, fn(placed) { placed.is_wide }) |> list.flat_map(in_rows),
+  )
 }
 
 /// Neighbouring narrow panels share a row.
@@ -92,7 +106,7 @@ fn in_rows(panels: List(Placed)) -> List(Element(a)) {
 }
 
 /// Newspapers once carried a tax stamp; this one says you are done.
-fn stamp(date: Date) -> Element(a) {
+pub fn stamp(date: Date) -> Element(a) {
   let month = calendar.month_to_string(date.month) |> string.slice(0, 3)
   html.p([class("stamp")], [
     html.text("Read "),

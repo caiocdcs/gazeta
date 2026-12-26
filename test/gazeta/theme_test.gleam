@@ -27,7 +27,13 @@ pub fn a_folder_is_a_theme_test() {
   let assert Ok(Nil) =
     simplifile.create_directory_all("build/test-data/themes/themes/empty")
   let assert Ok(boot) = config.boot(file, dict.new())
-  assert boot.themes == ["gazette", "evening", "plain"]
+  let themes = fn() { config.from_layers(boot, dict.new()).themes }
+  assert themes() == ["gazette", "evening", "plain"]
+  // Without a restart.
+  let _ = own_theme("themes", "morning")
+  assert themes() == ["gazette", "evening", "morning", "plain"]
+  let assert Ok(Nil) =
+    simplifile.delete("build/test-data/themes/themes/morning")
 }
 
 pub fn a_theme_that_does_not_exist_is_named_at_startup_test() {
@@ -118,4 +124,21 @@ pub fn a_browser_keeps_its_own_mode_test() {
   let assert Ok(cookie) = response.get_header(saved, "set-cookie")
   assert string.starts_with(cookie, "gazeta_mode=;")
   assert string.contains(with_cookie(""), "/themes/plain/theme.css")
+}
+
+pub fn a_theme_can_be_seen_before_it_is_chosen_test() {
+  let ctx = support.context("theme-preview", "")
+  let session = support.sign_up(ctx)
+  let see = fn(path) { handle(get(path) |> as_owner(session), ctx) }
+  let page = simulate.read_body(see("/settings/appearance/plain"))
+  assert string.contains(page, "/themes/plain/theme.css")
+  assert string.contains(page, "Use this theme")
+  assert string.contains(simulate.read_body(see("/")), "/themes/gazette/")
+  assert see("/settings/appearance/nope").status == 404
+  let chosen =
+    post("/settings/appearance", [#("theme", "plain")])
+    |> as_owner(session)
+    |> handle(ctx)
+  assert chosen.status == 303
+  assert string.contains(simulate.read_body(see("/")), "/themes/plain/")
 }

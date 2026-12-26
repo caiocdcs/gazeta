@@ -36,8 +36,6 @@ pub type Boot {
     proxy: Option(Proxy),
     /// Everything under `[settings]` in the file and the environment.
     fixed: Table,
-    /// The themes there were at startup.
-    themes: List(String),
   )
 }
 
@@ -58,6 +56,7 @@ pub type Config {
     all: Table,
     general: General,
     appearance: Appearance,
+    /// The themes there are now.
     themes: List(String),
     reader: Option(Reader),
     extract: Extract,
@@ -160,8 +159,7 @@ fn boot_spec(fixed: Table) -> Spec(Boot) {
     option.map(proxy_header, fn(header) {
       Proxy(header: string.lowercase(header), addresses:)
     })
-  let themes = theme.all(theme.folders(data_dir))
-  settings.done(Boot(listen:, data_dir:, public_url:, proxy:, fixed:, themes:))
+  settings.done(Boot(listen:, data_dir:, public_url:, proxy:, fixed:))
 }
 
 fn listen_address() -> settings.Kind(Listen) {
@@ -400,7 +398,7 @@ pub fn boot(
   let boot =
     settings.read(boot_spec(fixed), dict.delete(everything, "settings"))
   let themes = case boot {
-    Ok(boot) -> boot.themes
+    Ok(boot) -> theme.all(theme.folders(boot.data_dir))
     // The folder is unknown; what is wrong with the rest is told anyway.
     Error(_) -> [theme.default]
   }
@@ -560,7 +558,8 @@ pub fn current(boot: Boot, conn: Connection) -> Result(Config, sqlight.Error) {
 }
 
 pub fn from_layers(boot: Boot, saved: Table) -> Config {
-  let Boot(fixed:, themes:, ..) = boot
+  let Boot(fixed:, data_dir:, ..) = boot
+  let themes = theme.all(theme.folders(data_dir))
   let all = settings.merge(saved, fixed)
   // Lenient: something saved by another version must not stop the app.
   Config(

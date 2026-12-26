@@ -9,6 +9,7 @@ import gazeta/sync
 import gazeta/web.{type Context}
 import gazeta/web/layout
 import gazeta/web/settings_form
+import gazeta/web/theme_page
 import gleam/http
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -49,6 +50,11 @@ pub fn handle(
         _ -> res
       }
     }
+    ["appearance", name] ->
+      case list.contains(config.themes, name) {
+        True -> theme_page.preview(config, name)
+        False -> wisp.not_found()
+      }
     ["reader"] -> save(req, conn, config, reader())
     ["reader", "test"] -> test_saved(req, config, reader())
     ["extract"] -> save(req, conn, config, extract())
@@ -66,11 +72,23 @@ pub fn handle(
 fn appearance(config: Config) -> Section {
   Section(
     title: "Appearance",
-    help: "Themes of your own go in the themes folder of the data folder; restart to see a new one here. Each browser can also switch between light and dark at the end of an edition.",
+    help: "Themes of your own go in the themes folder of the data folder. Each browser can also switch between light and dark at the end of an edition.",
     path: ["appearance"],
     fields: settings.fields(config.appearance_spec(config.themes)),
     check: None,
-    more: element.none(),
+    more: element.fragment([
+      html.h2([], [html.text("Previews")]),
+      html.ul(
+        [class("declared")],
+        list.map(config.themes, fn(name) {
+          html.li([], [
+            html.a([attribute.href("/settings/appearance/" <> name)], [
+              html.text(name),
+            ]),
+          ])
+        }),
+      ),
+    ]),
   )
 }
 

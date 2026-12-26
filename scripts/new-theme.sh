@@ -31,4 +31,4 @@ cat >"$theme" <<CSS
 }
 CSS
 echo "Created $theme."
-echo "Restart Gazeta, then choose it in Settings, Appearance. Later changes only need a reload."
+echo "See it in Settings, Appearance, $name. Reload the page after a change."
