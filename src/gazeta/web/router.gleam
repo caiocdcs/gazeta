@@ -18,15 +18,16 @@ import wisp.{type Request, type Response}
 
 pub fn handle_request(req: Request, ctx: Context) -> Response {
   use req <- web.middleware(req, ctx)
+  use <- web.switch_mode(req, ctx)
   case wisp.path_segments(req) {
     ["health"] -> wisp.ok() |> wisp.string_body("ok")
     ["health", "ready"] -> ready(ctx)
     path -> {
-      use conn, config <- web.with_config(ctx)
+      use conn, config <- web.with_config(req, ctx)
       case path {
         ["api", ..path] -> api.handle(req, ctx, conn, config, path)
-        ["setup"] -> account_page.setup(req, ctx, conn)
-        ["login"] -> account_page.login(req, ctx, conn)
+        ["setup"] -> account_page.setup(req, ctx, conn, config)
+        ["login"] -> account_page.login(req, ctx, conn, config)
         _ -> {
           use <- web.require_owner(req, ctx, conn)
           case path {
@@ -54,7 +55,7 @@ pub fn handle_request(req: Request, ctx: Context) -> Response {
             ["settings", "panels", id, "remove"] ->
               settings_page.remove_panel(req, conn, id)
             ["settings", ..path] ->
-              sections_page.handle(req, conn, config, path)
+              sections_page.handle(req, ctx, conn, config, path)
             [date, "finish"] ->
               case calendar.parse_rfc3339_full_date(date) {
                 Ok(date) -> edition_page.finish(req, conn, date)

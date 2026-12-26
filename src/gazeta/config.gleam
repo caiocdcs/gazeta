@@ -14,6 +14,7 @@ import gazeta/settings.{
   type Field, type Problem, type Spec, type Table, type Value, Invalid, Missing,
   Problem, Table, Text,
 }
+import gazeta/theme
 import gleam/dict.{type Dict}
 import gleam/dynamic/decode
 import gleam/int
@@ -35,6 +36,8 @@ pub type Boot {
     proxy: Option(Proxy),
     /// Everything under `[settings]` in the file and the environment.
     fixed: Table,
+    /// The themes there were at startup.
+    themes: List(String),
   )
 }
 
@@ -54,6 +57,8 @@ pub type Config {
     /// Both layers together, not yet read.
     all: Table,
     general: General,
+    appearance: Appearance,
+    themes: List(String),
     reader: Option(Reader),
     extract: Extract,
     ai: Option(Ai),
@@ -69,6 +74,17 @@ pub type General {
     layout: List(String),
     api_key: Option(String),
   )
+}
+
+pub type Appearance {
+  Appearance(theme: String, mode: Mode)
+}
+
+pub type Mode {
+  /// Whatever the device is set to.
+  System
+  Light
+  Dark
 }
 
 /// The feed reader to sync with.
@@ -90,7 +106,16 @@ pub type Options {
     enabled: Bool,
     /// Weekdays it appears on; none means every day.
     days: List(DayOfWeek),
+    width: Width,
   )
+}
+
+/// Narrow panels that follow each other share a row.
+pub type Width {
+  /// By what the panel shows.
+  Automatic
+  Narrow
+  Wide
 }
 
 pub type Source {
@@ -135,7 +160,8 @@ fn boot_spec(fixed: Table) -> Spec(Boot) {
     option.map(proxy_header, fn(header) {
       Proxy(header: string.lowercase(header), addresses:)
     })
-  settings.done(Boot(listen:, data_dir:, public_url:, proxy:, fixed:))
+  let themes = theme.all(theme.folders(data_dir))
+  settings.done(Boot(listen:, data_dir:, public_url:, proxy:, fixed:, themes:))
 }
 
 fn listen_address() -> settings.Kind(Listen) {
@@ -190,6 +216,37 @@ pub fn general_spec() -> Spec(General) {
     "Lets programs push panels; the API is off without one",
   )
   settings.done(General(title:, timezone:, publish_at:, layout:, api_key:))
+}
+
+pub fn appearance_spec(themes: List(String)) -> Spec(Appearance) {
+  let others =
+    list.filter(themes, fn(name) { name != theme.default })
+    |> list.map(fn(name) { #(name, name) })
+  use theme <- settings.default(
+    "theme",
+    settings.choice(#(theme.default, theme.default), others),
+    "How the paper looks",
+    theme.default,
+  )
+  use mode <- settings.default(
+    "mode",
+    settings.choice(#("system", System), [#("light", Light), #("dark", Dark)]),
+    "Light, dark, or what each device is set to",
+    "system",
+  )
+  settings.done(Appearance(theme:, mode:))
+}
+
+pub fn mode_name(mode: Mode) -> String {
+  case mode {
+    System -> "system"
+    Light -> "light"
+    Dark -> "dark"
+  }
+}
+
+pub fn parse_mode(name: String) -> Result(Mode, Nil) {
+  list.find([System, Light, Dark], fn(mode) { mode_name(mode) == name })
 }
 
 fn timezone() -> settings.Kind(String) {
@@ -269,7 +326,16 @@ fn options_spec() -> Spec(Options) {
     "Weekdays it appears on, such as mon, fri; empty is every day",
     "",
   )
-  settings.done(Options(kind:, title:, enabled:, days:))
+  use width <- settings.default(
+    "width",
+    settings.choice(#("auto", Automatic), [
+      #("narrow", Narrow),
+      #("wide", Wide),
+    ]),
+    "Narrow panels that follow each other share a row",
+    "auto",
+  )
+  settings.done(Options(kind:, title:, enabled:, days:, width:))
 }
 
 fn weekdays() -> settings.Kind(List(DayOfWeek)) {
@@ -333,7 +399,12 @@ pub fn boot(
   let fixed = settings.table(everything, "settings")
   let boot =
     settings.read(boot_spec(fixed), dict.delete(everything, "settings"))
-  case boot, problems(fixed) {
+  let themes = case boot {
+    Ok(boot) -> boot.themes
+    // The folder is unknown; what is wrong with the rest is told anyway.
+    Error(_) -> [theme.default]
+  }
+  case boot, problems(fixed, themes) {
     Ok(boot), [] -> Ok(boot)
     Ok(_), problems -> Error(problems)
     Error(problems), others -> Error(list.append(problems, others))
@@ -397,10 +468,12 @@ fn describe_toml_error(error: tom.ParseError) -> String {
 
 /// What is wrong with the fixed settings. A missing one is not reported: the
 /// UI may still provide it, and the status page shows it.
-fn problems(fixed: Table) -> List(Problem) {
+fn problems(fixed: Table, themes: List(String)) -> List(Problem) {
   let general =
-    dict.drop(fixed, ["panels", "reader", "extract", "ai"])
+    dict.drop(fixed, ["panels", "appearance", "reader", "extract", "ai"])
     |> problems_of(general_spec(), _, ["settings"])
+  let appearance =
+    section(fixed, "appearance", problems_of(appearance_spec(themes), _, []))
   let reader = section(fixed, "reader", problems_of(reader_spec(), _, []))
   let extract = section(fixed, "extract", problems_of(extract.spec(), _, []))
   let ai = section(fixed, "ai", ai.problems)
@@ -420,7 +493,7 @@ fn problems(fixed: Table) -> List(Problem) {
       })
     Ok(_) -> [Problem(["settings", "panels"], Invalid("must be a table"))]
   }
-  list.flatten([general, reader, extract, ai, panels])
+  list.flatten([general, appearance, reader, extract, ai, panels])
 }
 
 /// The problems of one table under `settings`.
@@ -483,10 +556,11 @@ pub fn current(boot: Boot, conn: Connection) -> Result(Config, sqlight.Error) {
       settings.set(saved, row.0, row.1)
     }),
   )
-  |> result.map(from_layers(boot.fixed, _))
+  |> result.map(from_layers(boot, _))
 }
 
-pub fn from_layers(fixed: Table, saved: Table) -> Config {
+pub fn from_layers(boot: Boot, saved: Table) -> Config {
+  let Boot(fixed:, themes:, ..) = boot
   let all = settings.merge(saved, fixed)
   // Lenient: something saved by another version must not stop the app.
   Config(
@@ -497,6 +571,11 @@ pub fn from_layers(fixed: Table, saved: Table) -> Config {
       reader_spec(),
       settings.table(all, "reader"),
     ),
+    appearance: settings.read_leniently(
+      appearance_spec(themes),
+      settings.table(all, "appearance"),
+    ),
+    themes:,
     extract: settings.read_leniently(
       extract.spec(),
       settings.table(all, "extract"),

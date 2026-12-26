@@ -60,7 +60,7 @@ latitude = 1
 longitude = 2
 url = \"" <> url <> "/forecast\"
 ")
-  assert list.map(shown, fn(entry) { #(entry.0, { entry.1 }.title) })
+  assert list.map(shown, fn(placed) { #(placed.id, placed.panel.title) })
     == [#("weather", "Weather"), #("d-fine", "Renamed")]
   let reason = fn(entry: edition.Entry) {
     case entry.state {
@@ -89,6 +89,24 @@ pub fn a_failure_keeps_the_last_good_panel_test() {
       edition.entries(conn, thursday)
     })
   assert entry.state == edition.Stale(panel, "down")
+}
+
+pub fn panels_are_as_wide_as_told_test() {
+  let url = "http://127.0.0.1:" <> int.to_string(fake_server.start(0))
+  let source = "\ntype = \"http\"\nurl = \"" <> url <> "/panel\"\n"
+  let #(_, shown) =
+    make(
+      "widths",
+      "[settings.panels.a]"
+        <> source
+        <> "[settings.panels.b]"
+        <> source
+        <> "width = \"narrow\"\n[settings.panels.c]\ntype = \"weather\"\nlatitude = 1\nlongitude = 2\nurl = \""
+        <> url
+        <> "/forecast\"",
+    )
+  assert list.map(shown, fn(placed) { #(placed.id, placed.is_wide) })
+    == [#("a", True), #("b", False), #("c", False)]
 }
 
 pub fn order_test() {

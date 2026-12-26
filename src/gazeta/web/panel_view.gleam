@@ -12,29 +12,52 @@ import lustre/element.{type Element}
 import lustre/element/html
 
 pub fn view(id: String, panel: Panel) -> Element(a) {
+  let #(leads, others) = list.partition(panel.items, fn(item) { item.lead })
   html.section(
     [
-      class("panel panel-" <> panel.display_name(panel.display)),
+      attribute.classes([
+        #("panel", True),
+        #("panel-" <> panel.display_name(panel.display), True),
+        #("has-lead", leads != []),
+      ]),
       attribute.id("panel-" <> id),
     ],
     [
       html.h2([], [linked(panel.link, [html.text(panel.title)])]),
-      ..list.chunk(panel.items, fn(item) { item.group })
-      |> list.map(group(panel.display, _))
+      ..list.append(
+        list.map(leads, lead),
+        list.chunk(others, fn(item) { item.group })
+          |> list.map(group(panel.display, _)),
+      )
     ],
   )
 }
 
+fn lead(item: Item) -> Element(a) {
+  html.article([class("item lead")], [
+    source(item),
+    heading(item),
+    linked_image(item),
+    html.div([class("text")], [paragraphs(item.text), links(item)]),
+  ])
+}
+
 /// Neighbouring items of one group, under its heading if it has one.
 fn group(display: Display, items: List(Item)) -> Element(a) {
-  case items {
-    [Item(group: Some(name), ..), ..] ->
-      html.div([class("group")], [
-        html.h3([], [html.text(name)]),
-        view_items(display, items),
-      ])
-    _ -> view_items(display, items)
+  let are_lines = display == Listed && list.all(items, is_line)
+  let heading = case items {
+    [Item(group: Some(name), ..), ..] -> html.h3([], [html.text(name)])
+    _ -> element.none()
   }
+  html.div(
+    [attribute.classes([#("group", True), #("group-lines", are_lines)])],
+    [heading, view_items(display, items)],
+  )
+}
+
+/// Nothing but a title.
+fn is_line(item: Item) -> Bool {
+  item.text == None && item.value == None && item.links == []
 }
 
 fn view_items(display: Display, items: List(Item)) -> Element(a) {
@@ -60,7 +83,7 @@ fn text_item(item: Item) -> Element(a) {
 }
 
 fn list_item(item: Item) -> Element(a) {
-  let is_line = item.text == None && item.value == None
+  let is_line = is_line(item)
   html.li([attribute.classes([#("item", True), #("line", is_line)])], [
     maybe(item.value, fn(value) {
       html.span([class("value")], [html.text(value)])
@@ -71,9 +94,11 @@ fn list_item(item: Item) -> Element(a) {
         html.p([], [linked(item.url, [html.text(text)])]),
         source(item),
       ]
+      _, _ if is_line -> [heading(item), source(item)]
+      // Where it comes from opens the story, as datelines do.
       _, _ -> [
-        heading(item),
         source(item),
+        heading(item),
         paragraphs(item.text),
         links(item),
       ]

@@ -6,6 +6,7 @@ import gazeta/config.{type Boot, type Config, Proxy}
 import gazeta/db
 import gazeta/press
 import gazeta/rate_limit
+import gazeta/theme
 import gleam/bool
 import gleam/erlang/process.{type Subject}
 import gleam/http
@@ -59,12 +60,38 @@ pub fn middleware(
   use <- wisp.rescue_crashes
   use req <- wisp.handle_head(req)
   use <- wisp.serve_static(req, under: "/static", from: ctx.static_directory)
+  use <- serve_themes(req, theme.folders(ctx.boot.data_dir))
   use <- refuse_other_sites(req)
   handle(req)
 }
 
+/// Anyone may read these: the page to sign in needs them too.
+fn serve_themes(
+  req: Request,
+  folders: List(String),
+  next: fn() -> Response,
+) -> Response {
+  case folders {
+    [] -> next()
+    [folder, ..others] ->
+      wisp.serve_static(req, under: "/themes/", from: folder, next: fn() {
+        serve_themes(req, others, next)
+      })
+  }
+}
+
+/// A day, so that text doesn't jump on every page while its font is checked.
+fn keep_fonts(res: Response) -> Response {
+  case response.get_header(res, "content-type") {
+    Ok("font/" <> _) ->
+      wisp.set_header(res, "cache-control", "public, max-age=86400")
+    _ -> res
+  }
+}
+
 fn security_headers(handle: fn() -> Response) -> Response {
   handle()
+  |> keep_fonts
   |> wisp.set_header("content-security-policy", content_security_policy)
   |> wisp.set_header("x-content-type-options", "nosniff")
   |> wisp.set_header("referrer-policy", "no-referrer")
@@ -111,13 +138,14 @@ fn host(req: Request) -> String {
 
 /// Opens a connection for one request, with the settings as they are now.
 pub fn with_config(
+  req: Request,
   ctx: Context,
   handle: fn(Connection, Config) -> Response,
 ) -> Response {
   let response = {
     use conn <- db.with(ctx.database)
     use config <- result.map(config.current(ctx.boot, conn))
-    handle(conn, config)
+    handle(conn, with_own_mode(config, req))
   }
   use response <- try_db(response)
   response
@@ -137,6 +165,53 @@ fn server_error(error: sqlight.Error) -> Response {
   wisp.log_error("database: " <> error.message)
   wisp.internal_server_error()
 }
+
+// --- Light and dark ---------------------------------------------------------
+
+const mode_cookie = "gazeta_mode"
+
+/// This browser's choice of light or dark comes before the settings.
+fn with_own_mode(config: Config, req: Request) -> Config {
+  let own =
+    request.get_cookies(req)
+    |> list.key_find(mode_cookie)
+    |> result.try(config.parse_mode)
+  case own {
+    Ok(mode) ->
+      config.Config(
+        ..config,
+        appearance: config.Appearance(..config.appearance, mode:),
+      )
+    Error(Nil) -> config
+  }
+}
+
+/// `POST <page>?mode=dark` keeps the choice and goes back to the page.
+pub fn switch_mode(
+  req: Request,
+  ctx: Context,
+  next: fn() -> Response,
+) -> Response {
+  let mode =
+    list.key_find(wisp.get_query(req), "mode")
+    |> result.try(config.parse_mode)
+  case req.method, mode {
+    http.Post, Ok(mode) -> {
+      // Built from its parts, so it can't lead to another site.
+      let page = "/" <> string.join(wisp.path_segments(req), "/")
+      wisp.redirect(page <> "#mode")
+      |> cookie(ctx, mode_cookie, config.mode_name(mode), a_year)
+    }
+    _, _ -> next()
+  }
+}
+
+/// Back to what the settings say.
+pub fn forget_mode(res: Response, ctx: Context) -> Response {
+  cookie(res, ctx, mode_cookie, "", 0)
+}
+
+const a_year = 31_536_000
 
 // --- Signing in -------------------------------------------------------------
 
@@ -180,24 +255,30 @@ fn is_from_proxy(req: Request, proxy: config.Proxy) -> Bool {
 }
 
 pub fn set_session(res: Response, ctx: Context, token: String) -> Response {
-  session(res, ctx, token, account.session_seconds)
+  cookie(res, ctx, session_cookie, token, account.session_seconds)
 }
 
 pub fn clear_session(res: Response, ctx: Context) -> Response {
-  session(res, ctx, "", 0)
+  cookie(res, ctx, session_cookie, "", 0)
 }
 
 /// The cookie is https-only when that is how the site is reached. wisp's own
 /// helper would also demand https on a plain http LAN address.
-fn session(res: Response, ctx: Context, token: String, age: Int) -> Response {
+fn cookie(
+  res: Response,
+  ctx: Context,
+  name: String,
+  value: String,
+  age: Int,
+) -> Response {
   let scheme = case string.starts_with(ctx.boot.public_url, "https://") {
     True -> http.Https
     False -> http.Http
   }
   response.set_cookie(
     res,
-    session_cookie,
-    token,
+    name,
+    value,
     cookie.Attributes(..cookie.defaults(scheme), max_age: Some(age)),
   )
 }

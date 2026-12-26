@@ -6,6 +6,8 @@ finish.
 - **Everything is a panel.** Weather, a status table, last night's backups. Add your own with one `curl`.
 - **News from your feeds.** Reads from FreshRSS, Miniflux or any Google Reader API server. Blogs that post rarely come
   first, and what you read or save is marked there too.
+- **A paper, not an inbox.** It looks like the first gazettes, in light and dark, and ends. Don't like old papers?
+  A [theme](docs/themes.md) is one stylesheet.
 - **AI if you want it.** Summaries and top stories told from several feeds, with any OpenAI-compatible API, also on
   your own machine. Every prompt is yours to change. Without it you get excerpts.
 - **Everything is a setting.** In the UI, a config file or the environment, including every address it calls.

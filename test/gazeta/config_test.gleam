@@ -37,7 +37,7 @@ pub fn the_environment_wins_over_the_file_test() {
       #("UNRELATED", "x"),
     ])
   assert boot.listen == config.Listen("::1", 9000)
-  let config = config.from_layers(boot.fixed, dict.new())
+  let config = config.from_layers(boot, dict.new())
   assert config.general.title == "Env"
 }
 
@@ -48,7 +48,7 @@ pub fn the_file_wins_over_the_ui_and_locks_test() {
       #("title", Text("Saved")),
       #("publish_at", Text("07:15")),
     ])
-  let config = config.from_layers(boot.fixed, saved)
+  let config = config.from_layers(boot, saved)
   assert config.general.title == "File"
   assert config.general.publish_at == 435
   assert config.is_locked(config, ["title"])
@@ -62,7 +62,7 @@ pub fn one_panel_can_come_from_every_layer_test() {
     ])
   let saved =
     settings.set(dict.new(), ["panels", "sky", "days"], Many([Text("mon")]))
-  let config = config.from_layers(boot.fixed, saved)
+  let config = config.from_layers(boot, saved)
   let assert Ok(Ok(sky)) = config.panel(config, "sky")
   assert sky.options.kind == "weather"
   assert sky.options.days == [calendar.Monday]
@@ -91,7 +91,7 @@ pub fn bad_settings_are_named_test() {
 
 pub fn a_missing_required_setting_is_not_fatal_test() {
   let assert Ok(boot) = boot("[settings.panels.sky]\ntype = \"weather\"", [])
-  let config = config.from_layers(boot.fixed, dict.new())
+  let config = config.from_layers(boot, dict.new())
   let assert Ok(Error(problems)) = config.panel(config, "sky")
   assert list.map(problems, settings.describe)
     == ["latitude: is required", "longitude: is required"]

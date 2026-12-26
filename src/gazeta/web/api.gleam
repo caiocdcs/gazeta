@@ -86,10 +86,13 @@ fn headlines(
         #("url", json.string(ctx.boot.public_url <> "/" <> day)),
         #(
           "panels",
-          json.array(edition.arrange(entries, config, date), fn(entry) {
+          json.array(edition.arrange(entries, config, date), fn(placed) {
             json.object([
-              #("id", json.string(entry.0)),
-              #("panel", panel.to_json(absolute(entry.1, ctx.boot.public_url))),
+              #("id", json.string(placed.id)),
+              #(
+                "panel",
+                panel.to_json(absolute(placed.panel, ctx.boot.public_url)),
+              ),
             ])
           }),
         ),

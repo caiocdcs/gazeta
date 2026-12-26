@@ -40,6 +40,12 @@ public_url = "http://localhost:8000"
 # password = "..."               # better: GAZETA_SETTINGS__READER__PASSWORD
 # sync_minutes = 15
 
+# --- Appearance -----------------------------------------------------------
+
+[settings.appearance]
+# theme = "gazette"              # or "plain", or one of yours: docs/themes.md
+# mode = "system"                # or "light", "dark"
+
 # --- Full articles --------------------------------------------------------
 # Many feeds have only the start of an article; the rest comes from its site.
 
@@ -76,6 +82,7 @@ public_url = "http://localhost:8000"
 #   title = ""                   # replaces the panel's own title
 #   enabled = true
 #   days = []                    # such as ["mon", "fri"]; empty is every day
+#   width = "auto"               # or "narrow", "wide"; narrow neighbours share a row
 
 # [settings.panels.weather]
 # type = "weather"

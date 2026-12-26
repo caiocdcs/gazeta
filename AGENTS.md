@@ -19,6 +19,7 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - `src/gazeta/download.gleam`: the only way to fetch an address that came from a feed.
 - `src/gazeta/html.gleam`: cleans HTML from feeds; everything shown from a feed goes through it.
 - `src/gazeta/web/`: pages and the API.
+- `src/gazeta/theme.gleam`: finds themes. `priv/static/base.css`: what goes where. `priv/themes/<name>/`: how it looks.
 - `dev/`: the fake server used by `just dev` and the tests.
 
 ## Rules
@@ -31,6 +32,8 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - Panels carry data, never HTML. A failing panel never stops the edition.
 - Never log or show an address from the settings: it can hold a key.
 - Everything works without AI. Check what a model answers before using it, and show it as plain text only.
+- Markup and `base.css` know no theme; a theme knows no panel type. Colors, typefaces and ornament belong to themes. The
+  names in `docs/themes.md` are a contract.
 - Tests never reach the network; point the settings at `fake_server`.
 - Comments explain why, sparingly.
 

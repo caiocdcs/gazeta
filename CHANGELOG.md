@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
 - Settings from the UI, `gazeta.toml` and `GAZETA_*` variables; the last two lock the UI.
 - Sign-in with a password, or through a reverse proxy.
 - News from a feed reader with the Google Reader API: article pages, saved articles, and marks sent back.
+- Themes, light and dark. `gazette`, the default, is a newspaper of around 1700; `plain` is not. A folder with a
+  stylesheet adds your own.
+- A front page with the paper's name, the edition's number and a stamp once you have finished it. Narrow panels share a
+  row, and a panel can have a `lead` item.
 - AI, optional and with any OpenAI-compatible API: summaries, top stories told from several feeds, and `prompt` panels.
   Each task has its own prompt, model and server.
 - Whole articles fetched from their site when the feed has only a part.

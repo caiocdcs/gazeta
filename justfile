@@ -21,6 +21,10 @@ new-panel name:
     scripts/new-panel.sh {{name}}
     gleam format src test dev
 
+# Create a theme of your own, in data/themes unless told otherwise
+new-theme name folder="data/themes":
+    scripts/new-theme.sh {{name}} {{folder}}
+
 # Push the example panel to `just dev`
 push-example id="example":
     curl --fail-with-body --silent --show-error --request PUT \

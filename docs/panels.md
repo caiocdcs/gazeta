@@ -17,7 +17,7 @@ curl --request PUT \
 - Sending it again the same day replaces it.
 - `?date=2026-12-24` sends it to another day.
 - Create the API key under Settings, or set `GAZETA_SETTINGS__API_KEY`.
-- Declare the panel to give it a title, weekdays or a place in the layout:
+- Declare the panel to give it a title, weekdays, a width or a place in the layout:
 
 ```toml
 [settings.panels.backups]
@@ -68,6 +68,7 @@ Every part of an item is optional, but it needs at least one:
 | `url` | where the item leads |
 | `image` | an `https://` address, or the image itself as `data:image/png;base64,…` (JPEG, PNG, WebP or GIF) |
 | `links` | more places to read about it: `[{"title": "…", "url": "…"}]`, 20 at most |
+| `lead` | `true` for the main item, shown large in place of the panel's title |
 
 | `display` | Looks like | Good for |
 |---|---|---|

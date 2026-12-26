@@ -6,7 +6,7 @@ import gazeta/config.{type Config}
 import gazeta/extract
 import gazeta/settings.{type Field, type Problem}
 import gazeta/sync
-import gazeta/web
+import gazeta/web.{type Context}
 import gazeta/web/layout
 import gazeta/web/settings_form
 import gleam/http
@@ -35,11 +35,20 @@ type Section {
 
 pub fn handle(
   req: Request,
+  ctx: Context,
   conn: Connection,
   config: Config,
   path: List(String),
 ) -> Response {
   case path {
+    ["appearance"] -> {
+      let res = save(req, conn, config, appearance(config))
+      // Or this browser would seem to ignore what was just set.
+      case req.method {
+        http.Post -> web.forget_mode(res, ctx)
+        _ -> res
+      }
+    }
     ["reader"] -> save(req, conn, config, reader())
     ["reader", "test"] -> test_saved(req, config, reader())
     ["extract"] -> save(req, conn, config, extract())
@@ -52,6 +61,17 @@ pub fn handle(
       }
     _ -> wisp.not_found()
   }
+}
+
+fn appearance(config: Config) -> Section {
+  Section(
+    title: "Appearance",
+    help: "Themes of your own go in the themes folder of the data folder; restart to see a new one here. Each browser can also switch between light and dark at the end of an edition.",
+    path: ["appearance"],
+    fields: settings.fields(config.appearance_spec(config.themes)),
+    check: None,
+    more: element.none(),
+  )
 }
 
 fn reader() -> Section {
@@ -191,7 +211,7 @@ fn page(
     ["ai", _, ..] -> #("/settings/ai", "AI")
     _ -> #("/settings", "Settings")
   }
-  layout.page(section.title, config.general.title, [
+  layout.page(section.title, config, [
     html.p([], [html.a([attribute.href(parent.0)], [html.text(parent.1)])]),
     html.h1([], [html.text(section.title)]),
     html.p([], [html.text(section.help)]),

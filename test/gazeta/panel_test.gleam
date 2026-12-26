@@ -22,6 +22,7 @@ pub fn a_panel_survives_json_test() {
           url: Some("http://b.example"),
           image: None,
           links: [panel.Link("l", "/articles/1")],
+          lead: True,
         ),
       ])
     assert panel.from_json(json.to_string(panel.to_json(made))) == Ok(made)

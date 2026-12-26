@@ -1,0 +1,8 @@
+/* Plain: the device's own typeface and nothing old about it. Also the
+   shortest example of a theme. */
+:root {
+  --radius: 8px;
+  --masthead: clamp(2.5rem, 7vw, 4rem);
+}
+.masthead, .front .pages { text-align: left; justify-content: start; }
+.source, .links { font-size: .92em; }

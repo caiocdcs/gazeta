@@ -135,7 +135,7 @@ pub fn lay_out(
       })
     })
   let items = case
-    list.flatten([list.map(stories, story_item), featured, by_category])
+    list.flatten([list.index_map(stories, story_item), featured, by_category])
   {
     [] -> [Item(..panel.empty_item(), text: Some("Nothing new today."))]
     items -> cap(items)
@@ -149,7 +149,7 @@ fn category_of(feeds: List(Feed)) -> String {
   |> result.unwrap("Other")
 }
 
-fn story_item(story: Story) -> Item {
+fn story_item(story: Story, index: Int) -> Item {
   let link = fn(article: Article) {
     let title = case article.source {
       "" -> article.headline(article)
@@ -162,6 +162,7 @@ fn story_item(story: Story) -> Item {
     title: Some(string.slice(story.title, 0, 200)),
     text: Some(string.slice(story.summary, 0, 5000)),
     links: list.map(list.take(story.articles, 20), link),
+    lead: index == 0,
   )
 }
 

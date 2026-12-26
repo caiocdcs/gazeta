@@ -187,8 +187,7 @@ fn index_page(
   problems: List(Problem),
   new_key: Option(String),
 ) -> Response {
-  let site = config.general.title
-  layout.page("Settings", site, [
+  layout.page("Settings", config, [
     html.h1([], [html.text("Settings")]),
     layout.errors(list.map(problems, settings.describe)),
     html.h2([], [html.text("Panels")]),
@@ -208,6 +207,10 @@ fn index_page(
         Some(_) -> "connected"
         None -> "off"
       }),
+    ]),
+    html.h2([], [html.text("Paper")]),
+    html.ul([class("declared")], [
+      section("appearance", "Appearance", config.appearance.theme),
     ]),
     html.h2([], [html.text("General")]),
     settings_form.view(config, "/settings", [], general_fields()),
@@ -333,10 +336,9 @@ fn panel_page(
   problems: List(Problem),
   tested: Element(a),
 ) -> Response {
-  let site = config.general.title
   let path = ["panels", id]
   let action = "/settings/panels/" <> id
-  layout.page(id, site, [
+  layout.page(id, config, [
     html.p([], [
       html.a([attribute.href("/settings")], [html.text("Settings")]),
     ]),

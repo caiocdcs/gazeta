@@ -27,7 +27,6 @@ pub fn show(req: Request, conn: Connection, config: Config) -> Response {
   use synced <- web.try_db(sync.latest(conn))
   use troubles <- web.try_db(trouble.all(conn))
   let working = list.key_find(wisp.get_query(req), "working") |> result.is_ok
-  let site = config.general.title
   let stored = list.map(entries, view)
   let waiting =
     config.panels(config)
@@ -44,7 +43,7 @@ pub fn show(req: Request, conn: Connection, config: Config) -> Response {
           }
       })
     })
-  layout.page("Status", site, [
+  layout.page("Status", config, [
     html.h1([], [html.text("Status")]),
     case working {
       True ->

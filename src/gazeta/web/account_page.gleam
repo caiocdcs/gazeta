@@ -2,6 +2,7 @@
 
 import gazeta/account
 import gazeta/clock
+import gazeta/config.{type Config}
 import gazeta/rate_limit
 import gazeta/web.{type Context}
 import gazeta/web/layout
@@ -19,7 +20,12 @@ import sqlight.{type Connection}
 import wisp.{type Request, type Response}
 
 /// The first browser to get here creates the account.
-pub fn setup(req: Request, ctx: Context, conn: Connection) -> Response {
+pub fn setup(
+  req: Request,
+  ctx: Context,
+  conn: Connection,
+  config: Config,
+) -> Response {
   use <- only_with_passwords(ctx)
   use exists <- web.try_db(account.exists(conn))
   use <- bool.lazy_guard(exists, fn() { wisp.redirect("/login") })
@@ -46,20 +52,25 @@ pub fn setup(req: Request, ctx: Context, conn: Connection) -> Response {
           use Nil <- web.try_db(account.create(conn, username, password))
           start_session(ctx, conn)
         }
-        _ -> setup_form(problems) |> web.with_status(422)
+        _ -> setup_form(config, problems) |> web.with_status(422)
       }
     }
-    _ -> setup_form([])
+    _ -> setup_form(config, [])
   }
 }
 
-pub fn login(req: Request, ctx: Context, conn: Connection) -> Response {
+pub fn login(
+  req: Request,
+  ctx: Context,
+  conn: Connection,
+  config: Config,
+) -> Response {
   use <- only_with_passwords(ctx)
   case req.method {
     http.Post -> {
       use #(username, password) <- credentials(req)
       use <- bool.lazy_guard(!rate_limit.allow(ctx.limiter, "login"), fn() {
-        login_form(["Too many attempts. Wait a few minutes."])
+        login_form(config, ["Too many attempts. Wait a few minutes."])
         |> web.with_status(429)
       })
       use right <- web.try_db(account.is_right_password(
@@ -69,10 +80,11 @@ pub fn login(req: Request, ctx: Context, conn: Connection) -> Response {
       ))
       case right {
         True -> start_session(ctx, conn)
-        False -> login_form(["Wrong name or password"]) |> web.with_status(401)
+        False ->
+          login_form(config, ["Wrong name or password"]) |> web.with_status(401)
       }
     }
-    _ -> login_form([])
+    _ -> login_form(config, [])
   }
 }
 
@@ -103,8 +115,8 @@ fn credentials(
   next(#(string.trim(value("username")), value("password")))
 }
 
-fn setup_form(problems: List(String)) -> Response {
-  layout.bare_page("Create your account", [
+fn setup_form(config: Config, problems: List(String)) -> Response {
+  layout.bare_page("Create your account", config, [
     html.h1([], [html.text("Create your account")]),
     html.p([], [
       html.text("This is the only account. It protects your paper."),
@@ -114,8 +126,8 @@ fn setup_form(problems: List(String)) -> Response {
   ])
 }
 
-fn login_form(problems: List(String)) -> Response {
-  layout.bare_page("Sign in", [
+fn login_form(config: Config, problems: List(String)) -> Response {
+  layout.bare_page("Sign in", config, [
     html.h1([], [html.text("Sign in")]),
     layout.errors(problems),
     form("/login", "current-password", "Sign in"),

@@ -368,7 +368,7 @@ fn model(req: request.Request(mist.Connection)) {
       )
     "writer", _ ->
       say(
-        "{\"title\": \"Wires agree for once\", \"summary\": \"Two services report the same event. The numbers match, which is rare.\"}",
+        "{\"title\": \"Wires agree for once\", \"summary\": \"Two services report the same event, a few minutes apart, and for once the numbers match. One of them spoke to people who were there; the other counted from the road. Neither says what happens next, though both expect an answer before the end of the week.\"}",
       )
     "poet", _ ->
       case string.contains(text, "madrugada") {

@@ -36,7 +36,7 @@ pub fn index(req: Request, conn: Connection, config: Config) -> Response {
 }
 
 fn show(feeds: List(Feed), config: Config) -> Response {
-  layout.page("Feeds", config.general.title, [
+  layout.page("Feeds", config, [
     html.h1([], [html.text("Feeds")]),
     case feeds {
       [] ->

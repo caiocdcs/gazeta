@@ -30,6 +30,11 @@ pub type State {
   Failed(reason: String)
 }
 
+/// A panel as the page shows it.
+pub type Placed {
+  Placed(id: String, panel: Panel, is_wide: Bool)
+}
+
 /// Longest wait for one panel. Telling the top stories takes minutes with a
 /// slow model.
 const panel_timeout_ms = 1_200_000
@@ -199,7 +204,7 @@ pub fn arrange(
   entries: List(Entry),
   config: Config,
   date: Date,
-) -> List(#(String, Panel)) {
+) -> List(Placed) {
   entries
   |> list.filter_map(fn(entry) {
     use panel <- result.try(content(entry.state))
@@ -208,15 +213,18 @@ pub fn arrange(
         case is_shown(declared, date) {
           True -> {
             let title = option.unwrap(declared.options.title, panel.title)
-            Ok(#(entry.id, Panel(..panel, title:)))
+            let shown = Panel(..panel, title:)
+            Ok(#(entry.id, place(entry.id, shown, declared.options.width)))
           }
           False -> Error(Nil)
         }
       // Pushed without being declared, or its settings broke since.
-      Ok(Error(_)) | Error(Nil) -> Ok(#(entry.id, panel))
+      Ok(Error(_)) | Error(Nil) ->
+        Ok(#(entry.id, place(entry.id, panel, config.Automatic)))
     }
   })
   |> order(config.general.layout)
+  |> list.map(fn(entry) { entry.1 })
 }
 
 fn content(state: State) -> Result(Panel, Nil) {
@@ -239,6 +247,19 @@ pub fn order(
     })
   let rest = list.filter(entries, fn(entry) { !list.contains(layout, entry.0) })
   list.append(placed, rest)
+}
+
+fn place(id: String, panel: Panel, width: config.Width) -> Placed {
+  let is_wide = case width, panel.display {
+    config.Wide, _ -> True
+    config.Narrow, _ -> False
+    config.Automatic, panel.Listed
+    | config.Automatic, panel.Cards
+    | config.Automatic, panel.Rows
+    -> True
+    config.Automatic, _ -> False
+  }
+  Placed(id:, panel:, is_wide:)
 }
 
 pub fn is_shown(panel: PanelConfig, date: Date) -> Bool {
@@ -282,6 +303,17 @@ pub fn neighbours(
     ),
   )
   #(before, after)
+}
+
+/// Which edition this is, counting from the first.
+pub fn number(conn: Connection, date: Date) -> Result(Int, sqlight.Error) {
+  sqlight.query(
+    "SELECT count(*) FROM editions WHERE date <= ?",
+    on: conn,
+    with: [sqlight.text(calendar.to_rfc3339_full_date(date))],
+    expecting: decode.at([0], decode.int),
+  )
+  |> result.map(fn(rows) { list.first(rows) |> result.unwrap(0) })
 }
 
 fn one_date(

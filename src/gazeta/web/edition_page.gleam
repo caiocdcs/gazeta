@@ -3,7 +3,7 @@
 import gazeta/article
 import gazeta/clock
 import gazeta/config.{type Config}
-import gazeta/edition
+import gazeta/edition.{type Placed, Placed}
 import gazeta/press
 import gazeta/web.{type Context}
 import gazeta/web/layout
@@ -45,31 +45,58 @@ pub fn publish(req: Request, ctx: Context) -> Response {
 
 fn show(conn: Connection, config: Config, date: Date) -> Response {
   use entries <- web.try_db(edition.entries(conn, date))
+  use number <- web.try_db(edition.number(conn, date))
   use #(before, after) <- web.try_db(edition.neighbours(conn, date))
   use #(articles, unread) <- web.try_db(article.count(conn, date))
-  let site = config.general.title
-  let panels = edition.arrange(entries, config, date)
-  layout.page(long_date(date), site, [
-    html.header([class("edition")], [
-      html.h1([], [html.text(long_date(date))]),
-      html.nav([], [
+  let dateline =
+    html.div([class("dateline")], [
+      html.span([class("number")], [
+        html.text("Number " <> int.to_string(number)),
+      ]),
+      html.h2([], [html.text(long_date(date))]),
+      html.nav([attribute.attribute("aria-label", "Days")], [
         day_link(before, "Previous day", "prev"),
         day_link(after, "Next day", "next"),
       ]),
-    ]),
-    case panels {
+    ])
+  let stamp = case articles > 0 && unread == 0 {
+    True -> stamp(date)
+    False -> element.none()
+  }
+  layout.front(long_date(date), config, [stamp, dateline], [
+    case edition.arrange(entries, config, date) {
       [] ->
         html.p([class("empty")], [
           html.text("Nothing in this edition. "),
           html.a([attribute.href("/status")], [html.text("See why")]),
         ])
-      _ ->
+      panels ->
         html.div(
           [class("panels")],
-          list.map(panels, fn(entry) { panel_view.view(entry.0, entry.1) }),
+          list.chunk(panels, fn(placed) { placed.is_wide })
+            |> list.flat_map(in_rows),
         )
     },
     finish_view(date, articles, unread),
+  ])
+}
+
+/// Neighbouring narrow panels share a row.
+fn in_rows(panels: List(Placed)) -> List(Element(a)) {
+  let views =
+    list.map(panels, fn(placed) { panel_view.view(placed.id, placed.panel) })
+  case panels {
+    [Placed(is_wide: False, ..), ..] -> [html.div([class("row")], views)]
+    _ -> views
+  }
+}
+
+/// Newspapers once carried a tax stamp; this one says you are done.
+fn stamp(date: Date) -> Element(a) {
+  let month = calendar.month_to_string(date.month) |> string.slice(0, 3)
+  html.p([class("stamp")], [
+    html.text("Read "),
+    html.span([], [html.text(int.to_string(date.day) <> " " <> month)]),
   ])
 }
 
@@ -112,9 +139,8 @@ fn finish_view(date: Date, articles: Int, unread: Int) -> Element(a) {
 }
 
 fn welcome(config: Config) -> Response {
-  let site = config.general.title
-  layout.page(site, site, [
-    html.h1([], [html.text("No edition yet")]),
+  layout.front(config.general.title, config, [], [
+    html.h2([], [html.text("No edition yet")]),
     html.p([], [
       html.text(
         "The first one comes out at "

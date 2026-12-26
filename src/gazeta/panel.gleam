@@ -51,6 +51,8 @@ pub type Item {
     image: Option(String),
     /// More places to read about it.
     links: List(Link),
+    /// The main item of the panel, shown large at its top.
+    lead: Bool,
   )
 }
 
@@ -123,6 +125,7 @@ pub fn empty_item() -> Item {
     url: None,
     image: None,
     links: [],
+    lead: False,
   )
 }
 
@@ -171,6 +174,10 @@ fn item_to_json(item: Item) -> Json {
         [] -> []
         links -> [#("links", json.array(links, link_to_json))]
       },
+      case item.lead {
+        True -> [#("lead", json.bool(True))]
+        False -> []
+      },
     ]),
   )
 }
@@ -206,6 +213,7 @@ fn item_decoder() -> decode.Decoder(Item) {
   use url <- text_field("url")
   use image <- text_field("image")
   use links <- decode.optional_field("links", [], decode.list(link_decoder()))
+  use lead <- decode.optional_field("lead", False, decode.bool)
   decode.success(Item(
     title:,
     text:,
@@ -215,6 +223,7 @@ fn item_decoder() -> decode.Decoder(Item) {
     url:,
     image:,
     links:,
+    lead:,
   ))
 }
 
