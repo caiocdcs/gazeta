@@ -35,6 +35,7 @@
 .panel:not(.row *) > h2, .group:not(.group-lines) > h3, .lead h3 { text-align: center; }
 .lead h3 { max-width: 20em; margin-inline: auto; }
 
+.group:not(.group-lines):has(> h3) { border-top: 4px double var(--ink); }
 .panel-list .group > ul, .lead .text { column-rule: 1px solid var(--rule); }
 .panel-list .item p:not(.source), .panel-text .item p:not(.source) { hyphens: auto; }
 @media (min-width: 45rem) {

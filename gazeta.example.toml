@@ -135,12 +135,20 @@ public_url = "http://localhost:8000"
 # from = "unread"                # or "saved"
 # min_age_days = 30
 
+# A word a day in each language you are learning. Add a language to the list
+# and it is there in the next edition.
+# [settings.panels.words]
+# type = "words"
+# languages = ["Spanish", "Italian"]
+# explain_in = "English"
+# request = "..."                # what kind of words
+
 # What the AI answers to a prompt. It sees its earlier answers, to say
 # something new every day.
-# [settings.panels.word]
+# [settings.panels.question]
 # type = "prompt"
-# title = "Word of the day"
-# prompt = "A useful Spanish word, with its meaning and one example"
+# title = "Question of the day"
+# prompt = "One question worth thinking about today"
 
 # Fetches the panel's JSON (docs/panels.md) from an address.
 # [settings.panels.status]

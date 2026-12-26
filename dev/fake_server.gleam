@@ -435,15 +435,13 @@ fn model(req: request.Request(mist.Connection)) {
         "{\"title\": \"Wires agree for once\", \"summary\": \"Two services report the same event, a few minutes apart, and for once the numbers match. One of them spoke to people who were there; the other counted from the road. Neither says what happens next, though both expect an answer before the end of the week.\"}",
       )
     "poet", _ ->
-      case string.contains(text, "madrugada") {
-        True ->
-          say(
-            "{\"title\": \"sobremesa\", \"text\": \"The talk after a meal.\"}",
-          )
-        False ->
-          say(
-            "{\"title\": \"madrugada\", \"text\": \"The hours before dawn.\"}",
-          )
+      case
+        string.contains(text, "word in Italian"),
+        string.contains(text, "word in Spanish")
+      {
+        True, _ -> word(text, "il prezzemolo", "la farfalla")
+        _, True -> word(text, "la madrugada", "la sobremesa")
+        False, False -> poem(text)
       }
     "reader", _ ->
       case string.contains(text, only_on_site) {
@@ -472,4 +470,26 @@ fn say(text: String) {
     ),
   ])
   |> json_answer
+}
+
+fn poem(text: String) {
+  case string.contains(text, "madrugada") {
+    True ->
+      say("{\"title\": \"sobremesa\", \"text\": \"The talk after a meal.\"}")
+    False ->
+      say("{\"title\": \"madrugada\", \"text\": \"The hours before dawn.\"}")
+  }
+}
+
+/// The first one, or the second when the first is among the earlier ones.
+fn word(text: String, first: String, second: String) {
+  let word = case string.contains(text, first) {
+    True -> second
+    False -> first
+  }
+  say(
+    "{\"word\": \""
+    <> word
+    <> "\", \"meaning\": \"What it means.\", \"example\": \"How it is used. (The same, translated.)\"}",
+  )
 }

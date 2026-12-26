@@ -116,31 +116,57 @@ pub fn lay_out(
     |> list.map(fn(article) { article.id })
     |> set.from_list
   let rest = list.filter(brief, fn(article) { !set.contains(told, article.id) })
-  // Only worth a heading when something comes before.
-  let featured_group = case stories {
-    [] -> None
-    _ -> Some("Worth reading")
-  }
+  let featured = by_category(together_by_feed(featured), feeds)
   let featured =
-    list.map(featured, fn(article) {
-      Item(..featured_item(article, excerpt_length), group: featured_group)
+    list.flat_map(featured, fn(entry) {
+      let #(category, articles) = entry
+      let group = case stories, featured {
+        // Only worth a heading when something comes before.
+        [], [_] -> None
+        _, [_] -> Some("Worth reading")
+        _, _ -> Some("Worth reading: " <> category)
+      }
+      use article <- list.map(articles)
+      Item(..featured_item(article, excerpt_length), group:)
     })
-  let by_category =
-    list.chunk(feeds, fn(feed) { feed.category })
-    |> list.flat_map(fn(feeds) {
-      let ids = list.map(feeds, fn(feed) { feed.id })
-      list.filter(rest, fn(article) { list.contains(ids, article.feed_id) })
-      |> list.map(fn(article) {
-        Item(..line(article), group: Some(category_of(feeds)))
-      })
+  let rest =
+    list.flat_map(by_category(rest, feeds), fn(entry) {
+      use article <- list.map(entry.1)
+      Item(..line(article), group: Some(entry.0))
     })
   let items = case
-    list.flatten([list.index_map(stories, story_item), featured, by_category])
+    list.flatten([list.index_map(stories, story_item), featured, rest])
   {
     [] -> [Item(..panel.empty_item(), text: Some("Nothing new today."))]
     items -> cap(items)
   }
   panel.Panel(title: "News", display: panel.Listed, link: None, items:)
+}
+
+/// The articles of each category that has any, in the order of the feeds.
+fn by_category(
+  articles: List(Article),
+  feeds: List(Feed),
+) -> List(#(String, List(Article))) {
+  list.chunk(feeds, fn(feed) { feed.category })
+  |> list.filter_map(fn(feeds) {
+    let ids = list.map(feeds, fn(feed) { feed.id })
+    case
+      list.filter(articles, fn(article) { list.contains(ids, article.feed_id) })
+    {
+      [] -> Error(Nil)
+      articles -> Ok(#(category_of(feeds), articles))
+    }
+  })
+}
+
+/// Articles of one feed next to each other, where its newest was.
+fn together_by_feed(articles: List(Article)) -> List(Article) {
+  list.map(articles, fn(article) { article.feed_id })
+  |> list.unique
+  |> list.flat_map(fn(id) {
+    list.filter(articles, fn(article) { article.feed_id == id })
+  })
 }
 
 fn category_of(feeds: List(Feed)) -> String {
@@ -150,18 +176,25 @@ fn category_of(feeds: List(Feed)) -> String {
 }
 
 fn story_item(story: Story, index: Int) -> Item {
-  let link = fn(article: Article) {
-    let title = case article.source {
-      "" -> article.headline(article)
-      source -> source
-    }
-    Link(title: string.slice(title, 0, 200), url: article.path(article.id))
-  }
+  // Each source by name once; its other articles are numbered after it.
+  let links =
+    list.take(story.articles, 20)
+    |> together_by_feed
+    |> list.chunk(fn(article) { article.feed_id })
+    |> list.flat_map(fn(articles) {
+      use article, index <- list.index_map(articles)
+      let title = case index, article.source {
+        0, "" -> article.headline(article)
+        0, source -> source
+        _, _ -> int.to_string(index + 1)
+      }
+      Link(title: string.slice(title, 0, 200), url: article.path(article.id))
+    })
   Item(
     ..panel.empty_item(),
     title: Some(string.slice(story.title, 0, 200)),
     text: Some(string.slice(story.summary, 0, 5000)),
-    links: list.map(list.take(story.articles, 20), link),
+    links:,
     lead: index == 0,
   )
 }

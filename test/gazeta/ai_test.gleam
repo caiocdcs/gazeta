@@ -261,6 +261,45 @@ prompt = \"A Spanish word\"")
   assert word(support.day(25)) == Some("sobremesa")
 }
 
+pub fn each_language_has_its_word_test() {
+  let words = fn(name, languages) {
+    let #(ctx, _) = start(name, models <> "
+[settings.panels.words]
+type = \"words\"
+languages = " <> languages)
+    fn(day) {
+      let assert Ok(Nil) =
+        edition.remake(
+          ctx.database,
+          current(ctx),
+          day,
+          ["words"],
+          support.quiet,
+        )
+      let assert Ok([entry]) = db.with(ctx.database, edition.entries(_, day))
+      let assert edition.Fresh(panel) = entry.state
+      #(
+        panel.title,
+        list.map(panel.items, fn(item) { #(item.source, item.title) }),
+      )
+    }
+  }
+  let both = words("words-two", "[\"Spanish\", \"Italian\"]")
+  assert both(support.day(24))
+    == #("Words of the day", [
+      #(Some("Spanish"), Some("la madrugada")),
+      #(Some("Italian"), Some("il prezzemolo")),
+    ])
+  // Each remembers its own.
+  assert both(support.day(25)).1
+    == [
+      #(Some("Spanish"), Some("la sobremesa")),
+      #(Some("Italian"), Some("la farfalla")),
+    ]
+  let one = words("words-one", "[\"Italian\"]")
+  assert one(support.day(24)).0 == "Word of the day"
+}
+
 pub fn picking_ignores_what_does_not_exist_test() {
   let articles = ["a", "b", "c", "d"]
   assert story.pick([[2, 0], [0, 3], [7], [], [-1, 1, 1]], articles)

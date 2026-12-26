@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-26
+
+### Added
+
+- A `words` panel: a word a day in each language you are learning. Adding a language is adding its name to a list.
+
+### Changed
+
+- "Worth reading" has a section for each category of your reader, set apart from the stories, with the articles of one
+  feed next to each other.
+- A story names each source once and numbers its other articles.
+
 ## [0.0.2] - 2026-12-26
 
 ### Added

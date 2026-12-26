@@ -25,9 +25,8 @@ story = { model = "writer" }
 prompt = { model = "poet" }
 
 [settings.panels.word]
-type = "prompt"
-title = "Word of the day"
-prompt = "A Spanish word that is hard to translate, with its meaning"
+type = "words"
+languages = ["Spanish", "Italian"]
 
 [settings.panels.news]
 type = "news"

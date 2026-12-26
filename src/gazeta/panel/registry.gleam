@@ -10,6 +10,7 @@ import gazeta/panel/news
 import gazeta/panel/prompt
 import gazeta/panel/weather
 import gazeta/panel/wikipedia
+import gazeta/panel/words
 import gleam/list
 
 pub fn all() -> List(PanelType) {
@@ -23,6 +24,7 @@ pub fn all() -> List(PanelType) {
     prompt.panel_type(),
     weather.panel_type(),
     wikipedia.panel_type(),
+    words.panel_type(),
     // new panels go above this line
   ]
 }

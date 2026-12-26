@@ -14,6 +14,7 @@ Before that, see whether one of the built-in types already does it. `gazeta.exam
 | `feed` | the newest entries of an RSS or Atom feed |
 | `archive` | an old article from your feed reader, unread or saved |
 | `prompt` | what the AI answers to a prompt, new every day |
+| `words` | a word a day in each language you are learning, from the AI |
 | `http` | JSON from an address, see below |
 
 ## 1. Push it
