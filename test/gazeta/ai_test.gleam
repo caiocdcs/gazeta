@@ -1,5 +1,6 @@
 import fake_server
 import gazeta/ai.{BadAnswer, Unavailable}
+import gazeta/article
 import gazeta/config
 import gazeta/db
 import gazeta/download
@@ -16,7 +17,7 @@ import gleam/dict
 import gleam/dynamic/decode
 import gleam/int
 import gleam/list
-import gleam/option.{Some}
+import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
 import simplifile
@@ -74,9 +75,9 @@ fn ask(ctx: web.Context, task: ai.Task) {
 
 pub fn stories_come_first_and_name_their_sources_test() {
   let #(ctx, _) = start("ai-news", models)
-  ctx.ask(press.MakeEdition)
+  ctx.ask(press.MakeEdition(0))
   let items = news(ctx)
-  let assert [first, second, third, fourth, ..rest] = items
+  let assert [first, second, third, comic, fourth, ..rest] = items
   assert first.title == Some("Wires agree for once")
   // The two newest that aren't featured. 99 doesn't exist.
   assert list.map(first.links, fn(link) { #(link.title, link.url) })
@@ -90,6 +91,7 @@ pub fn stories_come_first_and_name_their_sources_test() {
   assert third.group == Some("Worth reading")
   assert third.text
     == Some("What an early frost spares: brassicas, but not basil.")
+  assert comic.title == Some("Three slits")
   assert fourth.text
     == Some("Without eleven plugins the editor starts in nine milliseconds.")
   // Nothing appears twice.
@@ -100,7 +102,7 @@ pub fn stories_come_first_and_name_their_sources_test() {
         list.map(item.links, fn(link) { link.url }),
       )
     })
-  assert list.length(urls) == 10
+  assert list.length(urls) == 11
   assert list.unique(urls) == urls
   assert list.length(rest) == 5
   assert db.with(ctx.database, trouble.all) == Ok([])
@@ -108,7 +110,7 @@ pub fn stories_come_first_and_name_their_sources_test() {
 
 pub fn the_edition_comes_out_without_ai_and_gets_stories_later_test() {
   let #(ctx, url) = start("ai-down", string.replace(models, "editor", "busy"))
-  ctx.ask(press.MakeEdition)
+  ctx.ask(press.MakeEdition(0))
   let assert [first, ..] = news(ctx)
   assert first.title == Some("Saving what the frost leaves")
   let assert Ok([trouble]) = db.with(ctx.database, trouble.all)
@@ -137,7 +139,7 @@ url = \"" <> url <> "/ai\"
 
 pub fn the_whole_article_comes_from_its_site_test() {
   let #(ctx, _) = start("ai-extract", models)
-  ctx.ask(press.Sync)
+  ctx.ask(press.Sync(0))
   let session = support.sign_up(ctx)
   let page =
     handle(get("/articles/1002") |> as_owner(session), ctx)
@@ -154,7 +156,7 @@ pub fn the_whole_article_comes_from_its_site_test() {
 
 pub fn summing_up_on_request_test() {
   let #(ctx, _) = start("ai-request", models)
-  ctx.ask(press.Sync)
+  ctx.ask(press.Sync(0))
   let session = support.sign_up(ctx)
   let page = fn() {
     handle(get("/articles/1004") |> as_owner(session), ctx)
@@ -248,7 +250,8 @@ type = \"prompt\"
 prompt = \"A Spanish word\"")
   let config = current(ctx)
   let word = fn(day) {
-    let assert Ok(Nil) = edition.remake(ctx.database, config, day, "prompt")
+    let assert Ok(Nil) =
+      edition.remake(ctx.database, config, day, ["word"], support.quiet)
     let assert Ok([entry]) = db.with(ctx.database, edition.entries(_, day))
     let assert edition.Fresh(panel) = entry.state
     let assert [item] = panel.items
@@ -366,4 +369,34 @@ pub fn ai_can_be_set_up_in_the_ui_test() {
   assert string.contains(story, "nobody")
   assert string.contains(story, "You write one story")
   assert send("/settings/ai/nonsense", []).status == 404
+}
+
+pub fn a_picture_is_not_read_or_summed_up_test() {
+  let #(ctx, _) = start("picture", models)
+  ctx.ask(press.MakeEdition(0))
+  let assert Ok(comic) =
+    list.find(news(ctx), fn(item) { item.title == Some("Three slits") })
+  assert #(comic.image, comic.text)
+    == #(
+      Some("https://images.example/slits.png"),
+      Some("A third slit, at last."),
+    )
+  let assert Ok(Ok(found)) = db.with(ctx.database, article.find(_, "1012"))
+  assert #(found.full_text, found.summary) == #(None, None)
+
+  // Not even when an older version did.
+  let assert Ok(Nil) = {
+    use conn <- db.with(ctx.database)
+    let page = article.Extracted("<p>Best viewed in a browser.</p>")
+    use Nil <- result.try(article.save_extraction(conn, "1012", page))
+    article.save_summary(conn, "1012", Some("A page about browsers."))
+  }
+  let session = support.sign_up(ctx)
+  let page =
+    handle(get("/articles/1012") |> as_owner(session), ctx)
+    |> simulate.read_body
+  assert string.contains(page, "slits.png")
+  assert string.contains(page, "A third slit, at last.</")
+  assert !string.contains(page, "browser")
+  assert !string.contains(page, "Sum up")
 }

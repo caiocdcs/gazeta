@@ -73,6 +73,7 @@ can miss the latest changes while Gazeta runs.
 Whatever the file or the environment sets is locked in the UI.
 
 Behind a proxy that signs people in, set `proxy_header` and `proxy_addresses` instead of using a password.
+Let it pass WebSockets, or pages only change when you reload them.
 
 ## Add a panel
 

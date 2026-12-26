@@ -27,7 +27,7 @@ fn state(name: String, settings: String, date: Date) -> edition.State {
     <> "\n[settings.reader]\nurl = \"@/greader\"\nuser = \"demo\"\npassword = \"demo\""
   let ctx = support.context(name, string.replace(file, "@", url))
   let assert Ok(config) = db.with(ctx.database, config.current(ctx.boot, _))
-  let assert Ok(Nil) = edition.make(ctx.database, config, date)
+  let assert Ok(Nil) = edition.make(ctx.database, config, date, support.quiet)
   let assert Ok([entry]) = db.with(ctx.database, edition.entries(_, date))
   entry.state
 }
@@ -177,7 +177,7 @@ user = \"demo\"
 password = \"demo\"")
   let assert Ok(config) = db.with(ctx.database, config.current(ctx.boot, _))
   let state = fn(date) {
-    let assert Ok(Nil) = edition.make(ctx.database, config, date)
+    let assert Ok(Nil) = edition.make(ctx.database, config, date, support.quiet)
     let assert Ok([entry]) = db.with(ctx.database, edition.entries(_, date))
     entry.state
   }

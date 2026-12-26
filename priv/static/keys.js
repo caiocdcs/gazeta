@@ -1,6 +1,13 @@
 // Reading without a mouse. Every key does what a link or button on the page
 // already does, so nothing depends on this file.
-const click = (selector) => document.querySelector(selector)?.click();
+const click = (selector) => {
+  // A connected part shows its own content in place of what the page had.
+  for (const part of document.querySelectorAll("lustre-server-component")) {
+    const found = part.shadowRoot?.querySelector(selector);
+    if (found) return found.click();
+  }
+  document.querySelector(selector)?.click();
+};
 
 // The first link of each item.
 const items = () =>
@@ -28,7 +35,7 @@ const keys = {
       : click(".actions a.button")],
   s: ["Save the article, or remove it", () =>
     click('.actions form[action$="/star"] button, .actions form[action$="/unstar"] button')],
-  u: ["Mark the article unread", () => click('.actions form[action$="/unread"] button')],
+  u: ["Mark the article unread, or read", () => click('.actions form[action$="read"] button')],
   p: ["Previous day", () => click('.dateline a[rel="prev"]')],
   n: ["Next day", () => click('.dateline a[rel="next"]')],
   g: ["Latest edition", () => location.assign("/")],

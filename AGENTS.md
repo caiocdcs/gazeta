@@ -18,7 +18,9 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - `src/gazeta/ai.gleam`: asks a model, per task. `story.gleam`: top stories. `enrich.gleam`: whole texts and summaries.
 - `src/gazeta/download.gleam`: the only way to fetch an address that came from a feed.
 - `src/gazeta/html.gleam`: cleans HTML from feeds; everything shown from a feed goes through it.
-- `src/gazeta/web/`: pages and the API.
+- `src/gazeta/activity.gleam`: what the press is doing right now, for whoever follows it.
+- `src/gazeta/web/`: pages and the API. A page reads its data, then lays it out with functions from data to `Element`.
+- `src/gazeta/web/live/`: Lustre server components, for the parts of a page that change while it is open. `web/live.gleam` connects them.
 - `src/gazeta/theme.gleam`: finds themes. `priv/static/base.css`: what goes where. `priv/themes/<name>/`: how it looks.
 - `nix/module.nix`: `services.gazeta`. The container image is in `flake.nix`.
 - `dev/`: the fake server used by `just dev` and the tests.
@@ -32,6 +34,9 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - A setting is described once, in a `Spec`. Don't special-case it in the form or the checks.
 - Panels carry data, never HTML. A failing panel never stops the edition.
 - Never log or show an address from the settings: it can hold a key.
+- A live part is a Lustre `Model`, `Message`, `init`, `update` and `view`; reading, writing and asking a model are effects.
+  Write one only for what changes by itself or takes long. It shares its view with the plain page, whose forms must
+  work without it.
 - Everything works without AI. Check what a model answers before using it, and show it as plain text only.
 - Markup and `base.css` know no theme; a theme knows no panel type. Colors, typefaces and ornament belong to themes. The
   names in `docs/themes.md` are a contract.

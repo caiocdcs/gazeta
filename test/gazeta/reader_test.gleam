@@ -35,7 +35,7 @@ type = \"news\"
 
 fn make(ctx: web.Context) -> Nil {
   let assert Ok(config) = db.with(ctx.database, config.current(ctx.boot, _))
-  let assert Ok(Nil) = edition.make(ctx.database, config, day)
+  let assert Ok(Nil) = edition.make(ctx.database, config, day, support.quiet)
   Nil
 }
 
@@ -50,9 +50,10 @@ pub fn the_news_puts_rare_feeds_first_test() {
   let assert Ok([entry]) = db.with(ctx.database, edition.entries(_, day))
   let assert edition.Fresh(panel) = entry.state
   assert list.map(panel.items, fn(item) { #(item.group, item.title) })
-    |> list.take(4)
+    |> list.take(5)
     == [
       #(None, Some("Saving what the frost leaves")),
+      #(None, Some("Three slits")),
       #(None, Some("A smaller editor & a quieter day")),
       #(Some("World"), Some("Wire report number 5")),
       #(Some("World"), Some("Wire report number 6")),
@@ -143,7 +144,7 @@ pub fn reading_an_edition_test() {
   let session = support.sign_up(ctx)
   assert sync.run(ctx.database, account) == Ok(Nil)
   make(ctx)
-  assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 10 articles")
+  assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 11 articles")
 
   // Looking ahead isn't reading.
   let ahead =
@@ -151,13 +152,13 @@ pub fn reading_an_edition_test() {
     |> as_owner(session)
     |> simulate.header("sec-purpose", "prefetch")
   assert handle(ahead, ctx).status == 200
-  assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 10 articles")
+  assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 11 articles")
 
   let shown = page(ctx, session, "/articles/1001")
   assert string.contains(shown, "<blockquote>Cold does not kill plants")
   assert string.contains(shown, "/cold-frames\"")
   assert !string.contains(shown, "alert(1)")
-  assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 9 articles")
+  assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 10 articles")
 
   let send = fn(path) {
     handle(post(path, []) |> as_owner(session), ctx).status
@@ -166,7 +167,7 @@ pub fn reading_an_edition_test() {
   assert string.contains(page(ctx, session, "/saved"), "Saving what the frost")
   assert send("/articles/1001/unread") == 303
   let _ = page(ctx, session, "/articles/1001?keep=unread")
-  assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 10 articles")
+  assert string.contains(page(ctx, session, "/2026-12-24"), "Marks 11 articles")
   assert send("/2026-12-24/finish") == 303
   assert string.contains(page(ctx, session, "/2026-12-24"), "You have finished")
   assert send("/articles/1001/explode") == 404
@@ -191,7 +192,7 @@ pub fn hiding_a_feed_test() {
   assert string.contains(shown, "Tomorrow: rain")
   assert !string.contains(shown, "Today: clouds")
   // Hidden ones are not marked as read behind your back.
-  assert string.contains(shown, "Marks 4 articles")
+  assert string.contains(shown, "Marks 5 articles")
 }
 
 pub fn feeds_are_featured_when_they_post_rarely_test() {
@@ -216,7 +217,7 @@ pub fn the_reader_can_be_tested_in_the_settings_test() {
   let session = support.sign_up(ctx)
   let tested =
     handle(post("/settings/reader/test", []) |> as_owner(session), ctx)
-  assert string.contains(simulate.read_body(tested), "It works: 4 feeds.")
+  assert string.contains(simulate.read_body(tested), "It works: 5 feeds.")
   let form = page(ctx, session, "/settings/reader")
   assert string.contains(form, "Saved; leave blank to keep it")
 }

@@ -154,11 +154,15 @@ type Post {
   Post(id: Int, feed: Int, hours: Int, title: String, content: String)
 }
 
+const comic =
+  "<img src=\"https://images.example/slits.png\" title=\"A third slit, at last.\" alt=\"\">"
+
 const feeds = [
   #(1, "A small garden", Some("Blogs")),
   #(2, "Notes on tools & such", Some("Blogs")),
   #(3, "The Daily Wire Service", Some("World")),
   #(4, "City Weather", None),
+  #(5, "Stick figures", Some("Blogs")),
 ]
 
 fn posts() -> List(Post) {
@@ -180,6 +184,8 @@ fn posts() -> List(Post) {
     Post(1003, 1, 24 * 40, "The compost essay", "<p>An old favourite.</p>"),
     Post(1004, 4, 1, "Tomorrow: rain", "Rain from noon."),
     Post(1011, 4, 13, "Today: clouds", "Clouds."),
+    // Its page has other words, which are not about the picture.
+    Post(1012, 5, 3, "Three slits", comic),
     ..busy
   ]
 }
@@ -372,6 +378,7 @@ pub const only_on_site =
 
 fn site(id: String) {
   let paragraphs = case id {
+    "1012" -> list.repeat("Best viewed in a browser from another century.", 9)
     "1002" -> [
       "I removed eleven plugins and nothing broke. For years I had added one whenever something annoyed me, and never asked whether it still did.",
       only_on_site,

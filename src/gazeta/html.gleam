@@ -18,6 +18,11 @@ pub type Node {
   )
 }
 
+/// An image with what its maker wrote under it, if anything.
+pub type Picture {
+  Picture(source: String, caption: Option(String))
+}
+
 /// Parses and cleans. Relative links are resolved against `base`, the
 /// article's address.
 pub fn clean(html: String, base: Option(String)) -> List(Node) {
@@ -77,6 +82,32 @@ pub fn links(nodes: List(Node)) -> List(String) {
           Ok(url) -> [url, ..links(children)]
           Error(Nil) -> links(children)
         }
+    }
+  })
+}
+
+/// The first image, when there are only images.
+pub fn only_picture(nodes: List(Node)) -> Option(Picture) {
+  case to_text(nodes), images(nodes) {
+    "", [first, ..] -> Some(first)
+    _, _ -> None
+  }
+}
+
+fn images(nodes: List(Node)) -> List(Picture) {
+  list.flat_map(nodes, fn(node) {
+    case node {
+      Element(tag: "img", attributes:, ..) -> {
+        let get = list.key_find(attributes, _)
+        case get("src") {
+          Ok(source) -> [
+            Picture(source:, caption: get("title") |> option.from_result),
+          ]
+          Error(Nil) -> []
+        }
+      }
+      Element(children:, ..) -> images(children)
+      Text(_) -> []
     }
   })
 }
@@ -147,6 +178,10 @@ fn decide(
           Keep("img", [
             #("src", over_https(src)),
             #("alt", result.unwrap(get("alt"), "")),
+            ..case get("title") {
+              Ok("") | Error(Nil) -> []
+              Ok(title) -> [#("title", title)]
+            }
           ])
         _, _ -> Drop
       }

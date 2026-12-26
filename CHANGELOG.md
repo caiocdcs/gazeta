@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-26
+
+### Added
+
+- Panels that failed, or that are missing from today's edition, are made again every 15 minutes, and as soon as the feed
+  reader works again.
+- Live pages: the status page follows what is being done, an open edition says when there is a newer one, and saving,
+  marking and summing up an article happen without a reload. Everything still works without JavaScript.
+- A post that is only a picture, such as a comic, shows it in the edition with its caption.
+- An article can be marked as read again after marking it unread.
+
+### Changed
+
+- The same menu on every page, with the current one marked, and one button for light, dark or the device's choice.
+- Panels are stored as they are done, so a slow one no longer holds up the others when an edition is made again.
+- Themes: `.site` is gone and `.bar` is new. Write the address of a font from the root, or Safari looks for it elsewhere.
+
+### Fixed
+
+- The paper's name covered part of the menu, which then ignored clicks.
+- Choosing light or dark no longer jumps to the end of the page.
+- The page of a picture was fetched and summed up, though its words are not about the picture.
+
 ## [0.0.1] - 2026-12-26
 
 ### Added

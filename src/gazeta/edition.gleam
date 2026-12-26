@@ -1,6 +1,7 @@
 //// The day's edition: collecting its panels, putting them in order and
 //// publishing it. A panel that fails never holds up the others.
 
+import gazeta/activity.{type Change}
 import gazeta/article
 import gazeta/clock
 import gazeta/config.{type Config, type PanelConfig, Collected, Pushed}
@@ -13,6 +14,7 @@ import gleam/dynamic/decode
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/pair
 import gleam/result
 import gleam/string
 import gleam/time/calendar.{type Date}
@@ -46,45 +48,99 @@ pub fn make(
   database: String,
   config: Config,
   date: Date,
+  tell: fn(Change) -> Nil,
 ) -> Result(Nil, sqlight.Error) {
   use Nil <- result.try(
     db.with(database, article.assign(_, date, clock.unix_now())),
   )
-  use Nil <- result.try(collect(database, config, date, config.panels(config)))
+  use Nil <- result.try(collect(
+    database,
+    config,
+    date,
+    config.panels(config),
+    tell,
+  ))
   use conn <- db.with(database)
   publish(conn, date)
 }
 
-/// Makes the panels of one type again, in an edition that is out.
+/// Makes some panels again, in an edition that is out.
 pub fn remake(
   database: String,
   config: Config,
   date: Date,
-  kind: String,
+  ids: List(String),
+  tell: fn(Change) -> Nil,
 ) -> Result(Nil, sqlight.Error) {
   config.panels(config)
-  |> list.filter(fn(entry) {
-    case entry.1 {
-      Ok(panel) -> panel.options.kind == kind
-      Error(_) -> False
-    }
-  })
-  |> collect(database, config, date, _)
+  |> list.filter(fn(entry) { list.contains(ids, entry.0) })
+  |> collect(database, config, date, _, tell)
 }
 
+/// The panels of an edition that failed, or that it should have by now. What
+/// went wrong may be over.
+pub fn broken(
+  entries: List(Entry),
+  config: Config,
+  date: Date,
+) -> List(String) {
+  list.filter_map(config.panels(config), fn(declared) {
+    let #(id, panel) = declared
+    let is_ours = case panel {
+      Ok(panel) ->
+        case is_shown(panel, date), panel.source {
+          True, Collected(_) -> True
+          True, Pushed | False, _ -> False
+        }
+      // Trying again won't mend its settings.
+      Error(_) -> False
+    }
+    let is_fine =
+      list.any(entries, fn(entry) {
+        case entry.state {
+          Fresh(_) -> entry.id == id
+          Stale(..) | Failed(_) -> False
+        }
+      })
+    case is_ours && !is_fine {
+      True -> Ok(id)
+      False -> Error(Nil)
+    }
+  })
+}
+
+/// Each panel is stored as soon as it is there, so that one that takes long
+/// doesn't hold up the rest.
 fn collect(
   database: String,
   config: Config,
   date: Date,
   panels: List(#(String, Result(PanelConfig, List(settings.Problem)))),
+  tell: fn(Change) -> Nil,
 ) -> Result(Nil, sqlight.Error) {
-  let #(ids, work) =
-    list.filter_map(panels, due(_, database, config, date)) |> list.unzip
+  let work = list.filter_map(panels, due(_, database, config, date))
+  tell(activity.Began(activity.Making(list.map(work, pair.first))))
+  let store = fn(id, outcome) {
+    use conn <- db.with(database)
+    save(conn, date, id, outcome)
+  }
   let outcomes =
-    together.run(work, panel_timeout_ms) |> list.map(result.flatten)
-  use conn <- db.with(database)
-  list.zip(ids, outcomes)
-  |> list.try_each(fn(entry) { save(conn, date, entry.0, entry.1) })
+    list.map(work, fn(entry) {
+      let #(id, collect) = entry
+      fn() {
+        let stored = store(id, collect())
+        tell(activity.PanelDone(id))
+        stored
+      }
+    })
+    |> together.run(panel_timeout_ms)
+  list.zip(work, outcomes)
+  |> list.try_each(fn(entry) {
+    case entry.1 {
+      Ok(stored) -> stored
+      Error(reason) -> store(entry.0.0, Error(reason))
+    }
+  })
 }
 
 /// The work a declared panel needs on `date`, if any. One whose settings are
@@ -230,7 +286,11 @@ pub fn arrange(
         Ok(#(entry.id, place(entry.id, panel, config.Automatic)))
     }
   })
-  |> order(config.general.layout)
+  // Not in the order they were done, which differs every day.
+  |> order(list.append(
+    config.general.layout,
+    list.map(config.panels(config), pair.first),
+  ))
   |> list.map(fn(entry) { entry.1 })
 }
 
@@ -298,6 +358,35 @@ pub fn is_published(
 
 pub fn latest(conn: Connection) -> Result(Option(Date), sqlight.Error) {
   one_date(conn, "SELECT date FROM editions ORDER BY date DESC LIMIT 1", [])
+}
+
+/// Which edition a page shows, to tell when there is a newer one.
+pub type Version {
+  Version(date: Date, changed_at: String)
+}
+
+pub fn latest_version(
+  conn: Connection,
+) -> Result(Option(Version), sqlight.Error) {
+  use date <- result.try(latest(conn))
+  case date {
+    None -> Ok(None)
+    Some(date) -> version(conn, date) |> result.map(Some)
+  }
+}
+
+/// A panel that only failed again doesn't count as a change.
+pub fn version(conn: Connection, date: Date) -> Result(Version, sqlight.Error) {
+  sqlight.query(
+    "SELECT coalesce(max(updated_at), '') FROM panels
+     WHERE date = ? AND error IS NULL",
+    on: conn,
+    with: [sqlight.text(calendar.to_rfc3339_full_date(date))],
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.map(fn(rows) {
+    Version(date:, changed_at: list.first(rows) |> result.unwrap(""))
+  })
 }
 
 /// The published days right before and after `date`.

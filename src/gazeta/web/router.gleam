@@ -1,4 +1,7 @@
+import gazeta/article
+import gazeta/config
 import gazeta/db
+import gazeta/edition.{Version}
 import gazeta/image
 import gazeta/web.{type Context}
 import gazeta/web/account_page
@@ -6,13 +9,23 @@ import gazeta/web/api
 import gazeta/web/article_page
 import gazeta/web/edition_page
 import gazeta/web/feeds_page
+import gazeta/web/live
+import gazeta/web/live/article_actions
+import gazeta/web/live/edition_notice
+import gazeta/web/live/status
 import gazeta/web/sections_page
 import gazeta/web/settings_page
 import gazeta/web/status_page
+import gleam/bool
 import gleam/bytes_tree
 import gleam/dynamic/decode
 import gleam/http
+import gleam/http/request
+import gleam/http/response
+import gleam/option.{None, Some}
+import gleam/result
 import gleam/time/calendar
+import mist
 import sqlight.{type Connection}
 import wisp.{type Request, type Response}
 
@@ -33,7 +46,7 @@ pub fn handle_request(req: Request, ctx: Context) -> Response {
           case path {
             [] -> edition_page.latest(conn, config)
             ["publish"] -> edition_page.publish(req, ctx)
-            ["status"] -> status_page.show(req, conn, config)
+            ["status"] -> status_page.show(conn, config)
             ["logout"] -> account_page.logout(req, ctx, conn)
             ["images", hash] -> show_image(req, conn, hash)
             ["settings"] -> settings_page.index(req, ctx, conn, config)
@@ -71,6 +84,69 @@ pub fn handle_request(req: Request, ctx: Context) -> Response {
         }
       }
     }
+  }
+}
+
+/// `/live/…`: the components of an open page. Not wisp's, which has no
+/// WebSockets.
+pub fn handle_live(
+  req: request.Request(mist.Connection),
+  ctx: Context,
+  path: List(String),
+) -> response.Response(mist.ResponseData) {
+  let refuse = fn(status) {
+    response.new(status) |> response.set_body(mist.Bytes(bytes_tree.new()))
+  }
+  use <- bool.guard(!web.is_own_origin(req), refuse(403))
+  let component = {
+    use conn <- db.with(ctx.database)
+    use is_owner <- result.try(web.is_owner(req, ctx, conn))
+    use <- bool.guard(!is_owner, Ok(Error(401)))
+    find_live(req, ctx, conn, path)
+  }
+  case component {
+    Ok(Ok(start)) -> start()
+    Ok(Error(status)) -> refuse(status)
+    Error(error) -> {
+      wisp.log_error("database: " <> error.message)
+      refuse(500)
+    }
+  }
+}
+
+/// How to start what is at `path`, or the status to answer with.
+fn find_live(
+  req: request.Request(mist.Connection),
+  ctx: Context,
+  conn: Connection,
+  path: List(String),
+) -> Result(
+  Result(fn() -> response.Response(mist.ResponseData), Int),
+  sqlight.Error,
+) {
+  use config <- result.try(config.current(ctx.boot, conn))
+  let edition_notice = fn(shown) {
+    Ok(fn() { live.serve(req, edition_notice.app(), #(ctx, shown)) })
+  }
+  case path {
+    ["status"] -> {
+      use report <- result.map(status_page.read(conn, config))
+      Ok(fn() { live.serve(req, status.app(), #(ctx, report)) })
+    }
+    ["edition"] -> Ok(edition_notice(None))
+    ["edition", date, changed_at] ->
+      case calendar.parse_rfc3339_full_date(date) {
+        Ok(date) -> Ok(edition_notice(Some(Version(date:, changed_at:))))
+        Error(Nil) -> Ok(Error(404))
+      }
+    ["articles", id] -> {
+      use found <- result.map(article.find(conn, id))
+      use article <- result.map(result.replace_error(found, 404))
+      fn() {
+        live.serve(req, article_actions.app(), #(ctx, config.ai, article))
+      }
+    }
+    _ -> Ok(Error(404))
   }
 }
 

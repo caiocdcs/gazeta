@@ -1,6 +1,7 @@
 //// Request context and what every request goes through.
 
 import gazeta/account
+import gazeta/activity
 import gazeta/clock
 import gazeta/config.{type Boot, type Config, Proxy}
 import gazeta/db
@@ -8,6 +9,7 @@ import gazeta/press
 import gazeta/rate_limit
 import gazeta/theme
 import gleam/bool
+import gleam/erlang/application
 import gleam/erlang/process.{type Subject}
 import gleam/http
 import gleam/http/cookie
@@ -30,6 +32,8 @@ pub type Context {
     limiter: Subject(rate_limit.Message),
     /// Hands work to the press, without waiting for it.
     ask: fn(press.Message) -> Nil,
+    /// What the press is doing, for pages that show it.
+    activity: Subject(activity.Message),
   )
 }
 
@@ -59,10 +63,18 @@ pub fn middleware(
   use <- security_headers
   use <- wisp.rescue_crashes
   use req <- wisp.handle_head(req)
+  use <- wisp.serve_static(req, under: "/static/lustre", from: lustre_files())
   use <- wisp.serve_static(req, under: "/static", from: ctx.static_directory)
   use <- serve_themes(req, theme.folders(ctx.boot.data_dir))
   use <- refuse_other_sites(req)
   handle(req)
+}
+
+/// What connects a page to its live parts comes with Lustre.
+fn lustre_files() -> String {
+  application.priv_directory("lustre")
+  |> result.map(string.append(_, "/static"))
+  |> result.unwrap("")
 }
 
 /// Anyone may read these: the page to sign in needs them too.
@@ -107,7 +119,7 @@ fn refuse_other_sites(req: Request, next: fn() -> Response) -> Response {
   {
     Ok("same-origin"), _ | Ok("none"), _ -> True
     Ok(_), _ -> False
-    Error(Nil), Ok(origin) -> origin_host(origin) == Ok(host(req))
+    Error(Nil), Ok(_) -> is_own_origin(req)
     // Not a browser: no cookies to abuse.
     Error(Nil), Error(Nil) -> True
   }
@@ -117,13 +129,22 @@ fn refuse_other_sites(req: Request, next: fn() -> Response) -> Response {
   }
 }
 
+/// Whether a browser says that one of our own pages sent this. For live parts
+/// it is the only guard: browsers let any site open a WebSocket here.
+pub fn is_own_origin(req: request.Request(body)) -> Bool {
+  case request.get_header(req, "origin") {
+    Ok(origin) -> origin_host(origin) == Ok(host(req))
+    Error(Nil) -> False
+  }
+}
+
 fn origin_host(origin: String) -> Result(String, Nil) {
   use parsed <- result.try(uri.parse(origin))
   use host <- result.map(option.to_result(parsed.host, Nil))
   string.lowercase(host)
 }
 
-fn host(req: Request) -> String {
+fn host(req: request.Request(body)) -> String {
   case request.get_header(req, "host") {
     Ok(host) -> host
     Error(Nil) -> req.host
@@ -215,6 +236,17 @@ const a_year = 31_536_000
 
 // --- Signing in -------------------------------------------------------------
 
+pub fn is_owner(
+  req: request.Request(body),
+  ctx: Context,
+  conn: Connection,
+) -> Result(Bool, sqlight.Error) {
+  case ctx.boot.proxy {
+    Some(proxy) -> Ok(is_from_proxy(req, proxy))
+    None -> account.is_session(conn, session_token(req), clock.unix_now())
+  }
+}
+
 /// Lets only the owner through. Everyone else goes to sign in, or to create
 /// the account when there is none yet.
 pub fn require_owner(
@@ -224,19 +256,17 @@ pub fn require_owner(
   next: fn() -> Response,
 ) -> Response {
   case ctx.boot.proxy {
-    Some(proxy) ->
-      case is_from_proxy(req, proxy) {
+    Some(_) -> {
+      use signed_in <- try_db(is_owner(req, ctx, conn))
+      case signed_in {
         True -> next()
         False ->
           wisp.response(401)
           |> wisp.string_body("Sign in through the reverse proxy")
       }
+    }
     None -> {
-      use signed_in <- try_db(account.is_session(
-        conn,
-        session_token(req),
-        clock.unix_now(),
-      ))
+      use signed_in <- try_db(is_owner(req, ctx, conn))
       use <- bool.lazy_guard(signed_in, next)
       use exists <- try_db(account.exists(conn))
       case exists {
@@ -247,7 +277,7 @@ pub fn require_owner(
   }
 }
 
-fn is_from_proxy(req: Request, proxy: config.Proxy) -> Bool {
+fn is_from_proxy(req: request.Request(body), proxy: config.Proxy) -> Bool {
   let Proxy(header:, addresses:) = proxy
   let named = request.get_header(req, header) |> result.unwrap("") != ""
   let peer = request.get_header(req, peer_header) |> result.unwrap("")
@@ -283,7 +313,7 @@ fn cookie(
   )
 }
 
-pub fn session_token(req: Request) -> String {
+pub fn session_token(req: request.Request(body)) -> String {
   request.get_cookies(req)
   |> list.key_find(session_cookie)
   |> result.unwrap("")

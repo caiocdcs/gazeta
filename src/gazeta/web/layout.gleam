@@ -140,6 +140,7 @@ fn document(
       ]),
       stylesheet("/static/base.css"),
       stylesheet(theme.stylesheet(theme)),
+      script("/static/lustre/lustre-server-component.min.mjs"),
       script("/static/mode.js"),
       script("/static/keys.js"),
     ]),

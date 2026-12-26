@@ -11,6 +11,7 @@ import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
+import gleam/string
 import gleam/time/calendar.{Date, December, October}
 import gleam/time/timestamp
 
@@ -21,7 +22,12 @@ fn make(name: String, file: String) {
   let assert Ok(result) =
     db.with(ctx.database, fn(conn) {
       use config <- result.try(config.current(ctx.boot, conn))
-      use Nil <- result.try(edition.make(ctx.database, config, thursday))
+      use Nil <- result.try(edition.make(
+        ctx.database,
+        config,
+        thursday,
+        support.quiet,
+      ))
       use entries <- result.map(edition.entries(conn, thursday))
       #(entries, edition.arrange(entries, config, thursday))
     })
@@ -69,6 +75,7 @@ url = \"" <> url <> "/forecast\"
     }
   }
   assert list.map(entries, fn(entry) { #(entry.id, reason(entry)) })
+    |> list.sort(fn(a, b) { string.compare(a.0, b.0) })
     == [
       #("a-broken", Some("not valid JSON")),
       // Never the address.

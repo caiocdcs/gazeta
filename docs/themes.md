@@ -25,7 +25,7 @@ Anyone who can reach Gazeta can read the files of a theme, since the page to sig
 ## Light and dark
 
 There is one stylesheet for both: give each color as `light-dark(<light>, <dark>)`. Gazeta decides which one counts, from
-the `mode` setting, the switch at the end of an edition, which each browser remembers, or the device.
+the `mode` setting, the button at the top right, which each browser remembers, or the device.
 
 ## What a theme sets
 
@@ -55,14 +55,15 @@ These classes stay the same between releases:
 | Class | What it is |
 |---|---|
 | `.masthead`, `.dateline`, `.stamp` | the top of an edition; the stamp is there once you have finished it |
-| `.pages`, `.site` | navigation; the top of every other page |
+| `.bar`, `.pages`, `.mode` | the top of every page: the menu, and the button for light and dark |
 | `.panel`, `.panel-list`, `.panel-stats`, … | a panel, and its `display` |
 | `.row` | narrow panels that share a row |
 | `.lead` | the main item of a panel |
 | `.group`, `.group-lines` | items under one heading; the second when they are only titles |
 | `.item`, `.line`, `.value`, `.source`, `.links` | an item and its parts |
 | `.article`, `.summary`, `.body` | an article |
-| `.finished`, `.mode` | the end of an edition |
+| `.finished` | the end of an edition |
+| `.notice` | the note that a newer edition is there |
 
-Fonts and images must be in the theme's folder; the browser is told to load nothing from other sites but images.
+Fonts and images must be in the theme's folder, written from the root, such as `url(/themes/evening/some-font.woff2)`; the browser is told to load nothing from other sites but images.
 `priv/themes/plain` is the shortest example, `priv/themes/gazette` the longest.

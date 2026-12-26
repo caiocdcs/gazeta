@@ -57,7 +57,10 @@ fn group(display: Display, items: List(Item)) -> Element(a) {
 
 /// Nothing but a title.
 fn is_line(item: Item) -> Bool {
-  item.text == None && item.value == None && item.links == []
+  item.text == None
+  && item.value == None
+  && item.image == None
+  && item.links == []
 }
 
 fn view_items(display: Display, items: List(Item)) -> Element(a) {
@@ -99,6 +102,7 @@ fn list_item(item: Item) -> Element(a) {
       _, _ -> [
         source(item),
         heading(item),
+        linked_image(item),
         paragraphs(item.text),
         links(item),
       ]

@@ -7,6 +7,7 @@ import gazeta/edition.{type Placed, Placed}
 import gazeta/press
 import gazeta/web.{type Context}
 import gazeta/web/layout
+import gazeta/web/live
 import gazeta/web/panel_view
 import gleam/http
 import gleam/int
@@ -14,7 +15,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import gleam/time/calendar.{type Date}
-import lustre/attribute.{class}
+import lustre/attribute.{type Attribute, class}
 import lustre/element.{type Element}
 import lustre/element/html
 import sqlight.{type Connection}
@@ -39,8 +40,8 @@ pub fn day(conn: Connection, config: Config, date: Date) -> Response {
 /// POST /publish: makes today's edition now, or makes it again.
 pub fn publish(req: Request, ctx: Context) -> Response {
   use <- wisp.require_method(req, http.Post)
-  ctx.ask(press.MakeEdition)
-  wisp.redirect("/status?working")
+  ctx.ask(press.MakeEdition(clock.monotonic_ms()))
+  wisp.redirect("/status")
 }
 
 fn show(conn: Connection, config: Config, date: Date) -> Response {
@@ -48,6 +49,7 @@ fn show(conn: Connection, config: Config, date: Date) -> Response {
   use number <- web.try_db(edition.number(conn, date))
   use #(before, after) <- web.try_db(edition.neighbours(conn, date))
   use #(articles, unread) <- web.try_db(article.count(conn, date))
+  use version <- web.try_db(edition.version(conn, date))
   let stamp = case articles > 0 && unread == 0 {
     True -> stamp(date)
     False -> element.none()
@@ -70,6 +72,10 @@ fn show(conn: Connection, config: Config, date: Date) -> Response {
         panels -> panels_view(panels)
       },
       finish_view(date, articles, unread),
+      case after {
+        None -> notice(Some(version))
+        Some(_) -> element.none()
+      },
     ],
   )
 }
@@ -170,14 +176,30 @@ fn welcome(config: Config) -> Response {
       html.a([attribute.href("/settings")], [html.text("Add panels")]),
       html.text(" before then, or make it now."),
     ]),
-    publish_button("Make today's edition"),
+    publish_button("Make today's edition", attribute.none(), False),
+    notice(None),
   ])
 }
 
-pub fn publish_button(label: String) -> Element(a) {
-  html.form([attribute.method("post"), attribute.action("/publish")], [
-    html.button([], [html.text(label)]),
-  ])
+pub fn publish_button(
+  label: String,
+  on_submit: Attribute(a),
+  is_busy: Bool,
+) -> Element(a) {
+  html.form(
+    [attribute.method("post"), attribute.action("/publish"), on_submit],
+    [html.button([attribute.disabled(is_busy)], [html.text(label)])],
+  )
+}
+
+/// Says when there is something newer than what the page shows.
+fn notice(shown: Option(edition.Version)) -> Element(a) {
+  let path = case shown {
+    None -> ""
+    Some(edition.Version(date:, changed_at:)) ->
+      "/" <> calendar.to_rfc3339_full_date(date) <> "/" <> changed_at
+  }
+  live.mount("/edition" <> path, element.none())
 }
 
 fn day_link(date: Option(Date), label: String, rel: String) -> Element(a) {

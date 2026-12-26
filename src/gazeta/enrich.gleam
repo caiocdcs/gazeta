@@ -2,6 +2,7 @@
 //// make: fetches the whole text where the feed has only a part, and sums up
 //// what featured feeds posted.
 
+import gazeta/activity.{type Change, ArticleDone, Began, Fetching, SummingUp}
 import gazeta/ai.{type Ai, BadAnswer, Unavailable}
 import gazeta/article.{type Article}
 import gazeta/clock
@@ -28,13 +29,17 @@ const summary_timeout_ms = 400_000
 
 const summary_input_length = 16_000
 
-pub fn run(database: String, config: Config) -> Result(Nil, sqlight.Error) {
+pub fn run(
+  database: String,
+  config: Config,
+  tell: fn(Change) -> Nil,
+) -> Result(Nil, sqlight.Error) {
   use Nil <- result.try(case config.extract.enabled {
-    True -> extract_all(database, config.extract)
+    True -> extract_all(database, config.extract, tell)
     False -> Ok(Nil)
   })
   case config.ai {
-    Some(ai) -> summarise_all(database, config, ai)
+    Some(ai) -> summarise_all(database, config, ai, tell)
     None -> Ok(Nil)
   }
 }
@@ -42,6 +47,7 @@ pub fn run(database: String, config: Config) -> Result(Nil, sqlight.Error) {
 fn extract_all(
   database: String,
   settings: Extract,
+  tell: fn(Change) -> Nil,
 ) -> Result(Nil, sqlight.Error) {
   use waiting <- result.try(
     db.with(database, fn(conn) {
@@ -52,12 +58,13 @@ fn extract_all(
       })
     }),
   )
+  tell(Began(Fetching(list.length(waiting))))
   list.map(waiting, fn(article) {
     fn() {
       let extraction = extract_one(database, article, settings)
       let _ =
         db.with(database, article.save_extraction(_, article.id, extraction))
-      Nil
+      tell(ArticleDone)
     }
   })
   |> together.run_some(pages_at_once, page_timeout_ms)
@@ -70,7 +77,9 @@ fn extract_one(
   settings: Extract,
 ) -> article.Extraction {
   let from_feed = article.text(article)
-  case string.length(from_feed) >= settings.min_chars, article.url {
+  let is_whole =
+    string.length(from_feed) >= settings.min_chars || article.picture != None
+  case is_whole, article.url {
     True, _ | _, None -> article.Unneeded
     False, Some(url) ->
       case
@@ -97,6 +106,7 @@ fn summarise_all(
   database: String,
   config: Config,
   ai: Ai,
+  tell: fn(Change) -> Nil,
 ) -> Result(Nil, sqlight.Error) {
   use waiting <- result.try(
     db.with(database, fn(conn) {
@@ -104,17 +114,23 @@ fn summarise_all(
       use feeds <- result.map(feed.all(conn, clock.unix_now()))
       list.filter(articles, fn(article) {
         feed.treatment_of(feeds, article.feed_id) == Ok(Featured)
+        && article.picture == None
       })
     }),
   )
   case waiting {
     [] -> Ok(Nil)
     _ -> {
+      tell(Began(SummingUp(list.length(waiting))))
       let outcome =
         list.sized_chunk(waiting, ai.max_parallel)
         |> list.try_each(fn(articles) {
           list.map(articles, fn(article) {
-            fn() { summarise(database, ai, article) }
+            fn() {
+              let outcome = summarise(database, ai, article)
+              tell(ArticleDone)
+              outcome
+            }
           })
           |> together.run(summary_timeout_ms)
           |> list.try_each(fn(outcome) {

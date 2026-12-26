@@ -167,14 +167,20 @@ fn story_item(story: Story, index: Int) -> Item {
 }
 
 fn featured_item(article: Article, excerpt_length: Int) -> Item {
-  let text = case article.summary {
-    Some(summary) -> string.slice(summary, 0, 5000)
-    None -> article.text(article) |> html.excerpt(excerpt_length)
+  let text = case article.picture, article.summary {
+    Some(picture), _ ->
+      option.unwrap(picture.caption, "") |> html.excerpt(excerpt_length)
+    None, Some(summary) -> string.slice(summary, 0, 5000)
+    None, None -> article.text(article) |> html.excerpt(excerpt_length)
   }
-  Item(..line(article), text: case text {
-    "" -> None
-    _ -> Some(text)
-  })
+  Item(
+    ..line(article),
+    image: option.map(article.picture, fn(picture) { picture.source }),
+    text: case text {
+      "" -> None
+      _ -> Some(text)
+    },
+  )
 }
 
 fn line(article: Article) -> Item {

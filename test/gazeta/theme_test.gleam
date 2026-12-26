@@ -69,8 +69,10 @@ pub fn every_theme_only_uses_its_own_files_test() {
   let assert [_, ..files] = string.split(css, "url(")
     as "split always gives a first part"
   use rest <- list.each(files)
-  let assert Ok(#(file, _)) = string.split_once(rest, ")")
-  assert simplifile.is_file(folder <> "/" <> file) == Ok(True)
+  // From the root: Safari resolves them against the page in a live part.
+  let assert Ok(#("/themes/" <> file, _)) = string.split_once(rest, ")")
+  assert string.starts_with(file, name <> "/")
+  assert simplifile.is_file("priv/themes/" <> file) == Ok(True)
 }
 
 pub fn the_chosen_theme_is_on_every_page_test() {

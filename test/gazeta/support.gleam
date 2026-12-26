@@ -1,3 +1,4 @@
+import gazeta/activity
 import gazeta/config
 import gazeta/db
 import gazeta/db/migrate
@@ -40,13 +41,20 @@ pub fn context_with(
   let assert Ok(boot) = config.boot(file, dict.from_list(env))
   let assert Ok(limiter) =
     rate_limit.start(rate_limit.Limit(max: 5, window_ms: 60_000), None)
+  let assert Ok(activity) = activity.start(None)
   Context(
     boot:,
     database:,
     static_directory: "priv/static",
     limiter: limiter.data,
     ask: press.perform(boot, database, _),
+    activity: activity.data,
   )
+}
+
+/// For work whose progress nobody follows.
+pub fn quiet(_change) -> Nil {
+  Nil
 }
 
 pub fn handle(req: Request, ctx: Context) -> Response {

@@ -2,6 +2,7 @@
 //// edition when its time comes. Checks twice a minute, so an edition missed
 //// while the app was down comes out at the next start.
 
+import gazeta/activity.{type Change, Began, Idle, Syncing}
 import gazeta/article
 import gazeta/clock
 import gazeta/config.{type Boot, type Config}
@@ -10,20 +11,23 @@ import gazeta/edition
 import gazeta/enrich
 import gazeta/sync
 import gazeta/trouble
+import gleam/bool
 import gleam/erlang/process.{type Subject}
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/otp/actor
 import gleam/result
+import gleam/string
 import sqlight
 import wisp
 
 pub type Message {
   /// Look at what is due.
   Check
-  /// Asked for in the UI.
-  Sync
-  MakeEdition
+  /// Asked for in the UI, with when. What was asked while the same was being
+  /// done is done already.
+  Sync(asked_ms: Int)
+  MakeEdition(asked_ms: Int)
 }
 
 type State {
@@ -31,7 +35,10 @@ type State {
     boot: Boot,
     database: String,
     self: Subject(Message),
+    tell: fn(Change) -> Nil,
     last_sync: Option(LastSync),
+    /// When an edition was last made or mended.
+    last_made: Option(Int),
   )
 }
 
@@ -41,7 +48,13 @@ pub type LastSync {
 
 /// What one look at the database says needs doing.
 type Work {
-  Work(config: Config, now: clock.Now, edition_due: Bool, unsent: Bool)
+  Work(
+    config: Config,
+    now: clock.Now,
+    published: Bool,
+    edition_due: Bool,
+    unsent: Bool,
+  )
 }
 
 const first_check_ms = 2000
@@ -52,11 +65,14 @@ const interval_ms = 30_000
 pub fn start(
   boot: Boot,
   database: String,
+  tell: fn(Change) -> Nil,
   name: process.Name(Message),
 ) -> Result(actor.Started(Subject(Message)), actor.StartError) {
   actor.new_with_initialiser(1000, fn(self) {
     process.send_after(self, first_check_ms, Check)
-    State(boot:, database:, self:, last_sync: None)
+    // In case the last one ended halfway.
+    tell(Began(Idle))
+    State(boot:, database:, self:, tell:, last_sync: None, last_made: None)
     |> actor.initialised
     |> actor.returning(self)
     |> Ok
@@ -75,40 +91,80 @@ fn handle(state: State, message: Message) -> actor.Next(State, Message) {
     Ok(work) ->
       case message {
         Check -> do_what_is_due(state, work)
-        Sync -> sync(state, work.config)
-        MakeEdition -> {
-          let state = sync(state, work.config)
-          make(state, work)
-          state
-        }
+        Sync(asked_ms) ->
+          case
+            is_after(asked_ms, option.map(state.last_sync, fn(s) { s.at_ms }))
+          {
+            True -> sync(state, work.config) |> mend(work)
+            False -> state
+          }
+        MakeEdition(asked_ms) ->
+          case is_after(asked_ms, state.last_made) {
+            True -> sync(state, work.config) |> make(work)
+            False -> state
+          }
       }
   }
+  state.tell(Began(Idle))
   case message {
     Check -> {
       process.send_after(state.self, interval_ms, Check)
       Nil
     }
-    Sync | MakeEdition -> Nil
+    Sync(_) | MakeEdition(_) -> Nil
   }
   actor.continue(state)
+}
+
+fn is_after(asked_ms: Int, done_ms: Option(Int)) -> Bool {
+  case done_ms {
+    None -> True
+    Some(done_ms) -> asked_ms > done_ms
+  }
 }
 
 fn do_what_is_due(state: State, work: Work) -> State {
   // First, so that the edition has the latest news.
   let synced = sync_if_due(state, work)
-  case work.edition_due, synced == state {
+  let works_again = has_synced(synced) && !has_synced(state)
+  case work.edition_due, work.published {
     True, _ -> make(synced, work)
-    // After a sync is a good moment to try again.
-    False, False -> retry_stories(synced, work)
-    False, True -> Nil
+    False, True ->
+      case works_again || is_mend_due(synced.last_made, clock.monotonic_ms()) {
+        True -> mend(synced, work)
+        False -> synced
+      }
+    False, False -> synced
   }
-  synced
+}
+
+fn has_synced(state: State) -> Bool {
+  case state.last_sync {
+    Some(LastSync(worked:, ..)) -> worked
+    None -> False
+  }
+}
+
+const mend_interval_ms = 900_000
+
+pub fn is_mend_due(last_made: Option(Int), now_ms: Int) -> Bool {
+  case last_made {
+    None -> True
+    Some(at_ms) -> now_ms - at_ms >= mend_interval_ms
+  }
 }
 
 /// Does what was asked for at once, without a running press.
 pub fn perform(boot: Boot, database: String, message: Message) -> Nil {
   let state =
-    State(boot:, database:, self: process.new_subject(), last_sync: None)
+    State(
+      boot:,
+      database:,
+      self: process.new_subject(),
+      tell: fn(_) { Nil },
+      last_sync: None,
+      last_made: None,
+    )
   let _ = handle(state, message)
   Nil
 }
@@ -120,7 +176,7 @@ fn look(state: State) -> Result(Work, sqlight.Error) {
   use published <- result.try(edition.is_published(conn, now.date))
   use unsent <- result.map(article.has_edits(conn))
   let edition_due = edition.is_due(now, config.general.publish_at, published)
-  Work(config:, now:, edition_due:, unsent:)
+  Work(config:, now:, published:, edition_due:, unsent:)
 }
 
 fn sync_if_due(state: State, work: Work) -> State {
@@ -144,9 +200,10 @@ fn sync(state: State, config: Config) -> State {
   case config.reader {
     None -> state
     Some(reader) -> {
+      state.tell(Began(Syncing))
       let outcome = sync.run(state.database, reader.account)
       case outcome {
-        Ok(Nil) -> log(enrich.run(state.database, config))
+        Ok(Nil) -> log(enrich.run(state.database, config, state.tell))
         Error(reason) -> wisp.log_warning("sync failed: " <> reason)
       }
       let last =
@@ -170,33 +227,56 @@ pub fn is_sync_due(
   }
 }
 
-fn make(state: State, work: Work) -> Nil {
-  let outcome = edition.make(state.database, work.config, work.now.date)
+fn make(state: State, work: Work) -> State {
+  let outcome =
+    edition.make(state.database, work.config, work.now.date, state.tell)
   log(outcome)
   case outcome {
     Ok(Nil) -> wisp.log_info("edition published")
     Error(_) -> Nil
   }
+  State(..state, last_made: Some(clock.monotonic_ms()))
 }
 
 /// Then the edition stays as it is.
 const max_story_tries = 5
 
-/// An edition that came out while the AI was down gets its stories later.
-fn retry_stories(state: State, work: Work) -> Nil {
+/// Tries again what is missing from today's edition, if it is out.
+fn mend(state: State, work: Work) -> State {
+  let #(database, config, today) = #(state.database, work.config, work.now.date)
   log({
-    use troubles <- result.try(db.with(state.database, trouble.all))
-    let waiting =
-      list.any(troubles, fn(trouble) {
+    use <- bool.guard(!work.published, Ok(Nil))
+    use entries <- result.try(db.with(database, edition.entries(_, today)))
+    use troubles <- result.try(db.with(database, trouble.all))
+    let stories_wait =
+      option.is_some(config.ai)
+      && list.any(troubles, fn(trouble) {
         trouble.topic == trouble.Stories
-        && trouble.day == work.now.date
+        && trouble.day == today
         && trouble.tries < max_story_tries
       })
-    case waiting && option.is_some(work.config.ai) {
-      True -> edition.remake(state.database, work.config, work.now.date, "news")
-      False -> Ok(Nil)
+    let without_stories = case stories_wait {
+      True ->
+        list.filter_map(config.panels(config), fn(panel) {
+          case panel {
+            #(id, Ok(panel)) if panel.options.kind == "news" -> Ok(id)
+            _ -> Error(Nil)
+          }
+        })
+      False -> []
+    }
+    case
+      list.append(edition.broken(entries, config, today), without_stories)
+      |> list.unique
+    {
+      [] -> Ok(Nil)
+      ids -> {
+        wisp.log_info("trying again: " <> string.join(ids, ", "))
+        edition.remake(database, config, today, ids, state.tell)
+      }
     }
   })
+  State(..state, last_made: Some(clock.monotonic_ms()))
 }
 
 fn log(outcome: Result(Nil, sqlight.Error)) -> Nil {

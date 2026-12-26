@@ -30,6 +30,8 @@ pub type Article {
     published: Int,
     read: Bool,
     starred: Bool,
+    /// For a post that is a picture and has no words, such as a comic.
+    picture: Option(html.Picture),
   )
 }
 
@@ -168,6 +170,12 @@ fn select(
     use published <- decode.field(9, decode.int)
     use read <- decode.field(10, sqlight.decode_bool())
     use starred <- decode.field(11, sqlight.decode_bool())
+    let picture = html.clean(content, url) |> html.only_picture
+    // Whatever words its page has are not about the picture.
+    let #(full_text, summary) = case picture {
+      Some(_) -> #(None, None)
+      None -> #(full_text, summary)
+    }
     decode.success(Article(
       id:,
       feed_id:,
@@ -181,6 +189,7 @@ fn select(
       published:,
       read:,
       starred:,
+      picture:,
     ))
   }
   sqlight.query(

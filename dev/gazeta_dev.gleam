@@ -7,6 +7,9 @@ import gazeta
 
 pub fn main() -> Nil {
   let _ = fake_server.start(8001)
-  envoy.set("GAZETA_CONFIG", "examples/demo.toml")
+  case envoy.get("GAZETA_CONFIG") {
+    Ok(_) -> Nil
+    Error(Nil) -> envoy.set("GAZETA_CONFIG", "examples/demo.toml")
+  }
   gazeta.main()
 }

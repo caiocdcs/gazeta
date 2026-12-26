@@ -116,6 +116,7 @@
   .panel-list .item > div:only-child { grid-column: 1 / -1; }
   .panel-list .item > .value { font-weight: 600; }
   .panel-list .item > .value + div > p:first-child { margin-top: 0; }
+  .panel-list .item img { max-height: 80vh; margin: .5rem 0; }
   .row .item { padding-bottom: .3rem; }
 
   /* Items that are only a title: many to a page */
@@ -208,5 +209,10 @@
   .lines li { margin: 0 0 .7rem; }
   .errors, .working { padding: .75rem 1rem; margin: 1rem 0; border: 1px solid var(--rule); border-radius: var(--radius); }
   .errors { border-color: var(--accent); color: var(--accent); }
+  .idle { padding: 0; margin: 0; border: 0; }
+  .notice {
+    position: fixed; inset: auto 1rem 1rem; z-index: 2; width: fit-content; margin: 0 auto; padding: .6rem 1.1rem;
+    border: 1px solid var(--ink); border-radius: var(--radius); background: var(--paper);
+  }
   .new-key code { display: block; padding: .5rem 0; user-select: all; }
 }

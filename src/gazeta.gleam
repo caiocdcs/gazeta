@@ -1,3 +1,4 @@
+import gazeta/activity
 import gazeta/config.{type Boot}
 import gazeta/db
 import gazeta/db/migrate
@@ -84,6 +85,7 @@ fn start(
   // Named, so a restarted one is reached through the same subject.
   let limiter = process.new_name("limiter")
   let press = process.new_name("press")
+  let activity = process.new_name("activity")
   let ctx =
     web.Context(
       boot:,
@@ -91,6 +93,7 @@ fn start(
       static_directory: priv <> "/static",
       limiter: process.named_subject(limiter),
       ask: process.send(process.named_subject(press), _),
+      activity: process.named_subject(activity),
     )
   // Nothing is signed with this secret: sessions are random tokens.
   let handler =
@@ -99,7 +102,13 @@ fn start(
       wisp.random_string(64),
     )
   let server =
-    fn(req) { handler(with_peer(req)) }
+    fn(req) {
+      let req = with_peer(req)
+      case request.path_segments(req) {
+        ["live", ..path] -> router.handle_live(req, ctx, path)
+        _ -> handler(req)
+      }
+    }
     |> mist.new
     |> mist.bind(boot.listen.address)
     |> mist.port(boot.listen.port)
@@ -109,8 +118,11 @@ fn start(
   |> supervisor.add(
     supervision.worker(fn() { rate_limit.start(attempts, Some(limiter)) }),
   )
+  |> supervisor.add(supervision.worker(fn() { activity.start(Some(activity)) }))
   |> supervisor.add(
-    supervision.worker(fn() { press.start(boot, database, press) }),
+    supervision.worker(fn() {
+      press.start(boot, database, activity.tell(ctx.activity, _), press)
+    }),
   )
   |> supervisor.add(server)
   |> supervisor.start
