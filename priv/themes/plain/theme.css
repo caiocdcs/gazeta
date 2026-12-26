@@ -4,5 +4,5 @@
   --radius: 8px;
   --masthead: clamp(2.5rem, 7vw, 4rem);
 }
-.masthead, .front .pages { text-align: left; justify-content: start; }
+.masthead { text-align: left; }
 .source, .links { font-size: .92em; }

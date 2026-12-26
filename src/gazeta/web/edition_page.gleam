@@ -54,6 +54,10 @@ fn show(conn: Connection, config: Config, date: Date) -> Response {
   }
   layout.front(
     long_date(date),
+    case after {
+      None -> layout.Today
+      Some(_) -> layout.Elsewhere
+    },
     config,
     [stamp, dateline(number, date, before, after)],
     [
@@ -153,7 +157,7 @@ fn finish_view(date: Date, articles: Int, unread: Int) -> Element(a) {
 }
 
 fn welcome(config: Config) -> Response {
-  layout.front(config.general.title, config, [], [
+  layout.front(config.general.title, layout.Today, config, [], [
     html.h2([], [html.text("No edition yet")]),
     html.p([], [
       html.text(

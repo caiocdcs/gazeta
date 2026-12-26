@@ -199,7 +199,7 @@ pub fn switch_mode(
     http.Post, Ok(mode) -> {
       // Built from its parts, so it can't lead to another site.
       let page = "/" <> string.join(wisp.path_segments(req), "/")
-      wisp.redirect(page <> "#mode")
+      wisp.redirect(page)
       |> cookie(ctx, mode_cookie, config.mode_name(mode), a_year)
     }
     _, _ -> next()

@@ -96,7 +96,7 @@ pub fn a_browser_keeps_its_own_mode_test() {
   let session = support.sign_up(ctx)
   let switched = handle(post("/?mode=dark", []) |> as_owner(session), ctx)
   assert switched.status == 303
-  assert location(switched) == Ok("/#mode")
+  assert location(switched) == Ok("/")
   let assert Ok(cookie) = response.get_header(switched, "set-cookie")
   assert string.starts_with(cookie, "gazeta_mode=dark;")
 
@@ -112,7 +112,7 @@ pub fn a_browser_keeps_its_own_mode_test() {
 
   // Never to another site.
   let away = handle(post("//evil.example/?mode=dark", []), ctx)
-  assert location(away) == Ok("/evil.example#mode")
+  assert location(away) == Ok("/evil.example")
 
   // Choosing in the settings starts over.
   let saved =

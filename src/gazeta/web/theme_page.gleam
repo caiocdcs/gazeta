@@ -37,12 +37,18 @@ pub fn preview(config: Config, name: String) -> Response {
       )
     })
     |> list.sort(fn(a, b) { bool_order(a.is_wide, b.is_wide) })
-  layout.front(name, shown, [edition_page.stamp(day), dateline], [
-    choose(config, name),
-    edition_page.panels_view(panels),
-    article(),
-    form(),
-  ])
+  layout.front(
+    name,
+    layout.Settings,
+    shown,
+    [edition_page.stamp(day), dateline],
+    [
+      choose(config, name),
+      edition_page.panels_view(panels),
+      article(),
+      form(),
+    ],
+  )
 }
 
 /// Narrow ones first, so that they share a row.

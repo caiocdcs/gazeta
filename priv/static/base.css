@@ -29,13 +29,13 @@
   body {
     margin: 0 auto;
     padding: .5rem clamp(1.1rem, 4vw, 3rem) 4rem;
-    max-width: calc(var(--measure) + 6rem);
+    max-width: calc(var(--page) + 6rem);
     background: var(--paper);
     color: var(--ink);
     font: var(--size)/var(--leading) var(--text);
     overflow-wrap: break-word;
   }
-  body.front { max-width: calc(var(--page) + 6rem); }
+  .inside main { max-width: var(--measure); margin-inline: auto; }
   body.bare { max-width: 28rem; padding-top: 12vh; }
 
   h1, h2, h3, legend {
@@ -63,14 +63,20 @@
   .source { margin: 0; }
 
   /* Navigation */
-  .pages { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+  /* In front of the masthead: a large typeface reaches beyond its own line. */
+  .bar { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--rule); }
+  .pages { display: flex; flex-wrap: wrap; gap: 0 clamp(.8rem, 3.4vw, 1.75rem); }
   .pages a, .dateline a { padding: .6rem 0; text-decoration: none; }
-  .front .pages { justify-content: center; }
-  .site { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1.5rem; border-bottom: 1px solid var(--rule); }
-  .site-name { font: var(--display-weight) 1.8em/1.5 var(--display); text-decoration: none; }
+  .pages [aria-current] { text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 2px; text-underline-offset: .35em; }
+  .mode { margin: 0 -.6rem 0 0; }
+  .mode button { display: none; line-height: 0; padding: .6rem; border: 0; background: none; color: inherit; }
+  .mode button:hover { color: var(--accent); }
+  :root[data-mode="system"] .mode [data-of="system"],
+  :root[data-mode="light"] .mode [data-of="light"],
+  :root[data-mode="dark"] .mode [data-of="dark"] { display: block; }
 
   /* The top of an edition */
-  .masthead { position: relative; text-align: center; }
+  .masthead { position: relative; margin-top: 1rem; text-align: center; }
   .masthead h1 { margin: 0; font-size: var(--masthead); line-height: 1; }
   .dateline {
     display: grid; grid-template: "date date" "number days" / 1fr 1fr;
@@ -146,9 +152,6 @@
 
   .finished { margin: 0; padding: 1.75rem 0 0; border-top: 1px solid var(--rule); text-align: center; }
   .finished small { display: block; margin-top: .75rem; font-size: 1em; }
-  .mode { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 1.25rem; margin: 2rem 0 0; }
-  .mode button { padding: .6rem .2rem; border: 0; background: none; color: var(--soft); }
-  .mode [aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: .3em; }
 
   .keys { border: 1px solid var(--ink); border-radius: var(--radius); padding: 1.5rem; background: var(--paper); color: var(--ink); }
   .keys::backdrop { background: rgb(0 0 0 / .4); }

@@ -30,7 +30,6 @@
 .masthead h1 { line-height: .95; letter-spacing: -.02em; }
 .dateline { border-top: 4px double var(--ink); border-bottom-color: var(--ink); }
 .dateline h2, .row h2, .group-lines > h3, .summary h2 { font-style: italic; }
-.site { border-bottom: 4px double var(--ink); }
 .panels > *, .summary { border-color: var(--ink); }
 .finished { border-top: 4px double var(--ink); }
 .panel:not(.row *) > h2, .group:not(.group-lines) > h3, .lead h3 { text-align: center; }

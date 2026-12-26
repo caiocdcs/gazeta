@@ -93,7 +93,7 @@ pub fn act(
 /// GET /saved: every starred article.
 pub fn saved(conn: Connection, config: Config) -> Response {
   use articles <- web.try_db(article.starred(conn))
-  layout.page("Saved", config, [
+  layout.page("Saved", layout.Saved, config, [
     html.h1([], [html.text("Saved")]),
     case articles {
       [] ->
@@ -130,7 +130,7 @@ fn view(article: Article, config: Config, problem: Option(String)) -> Response {
     |> list.filter(fn(part) { part != "" })
     |> string.join(", ")
   let body = article.body(article)
-  layout.page(title, config, [
+  layout.page(title, layout.Elsewhere, config, [
     html.article([class("article")], [
       html.h1([], [html.text(title)]),
       html.p([class("source")], [html.text(byline)]),

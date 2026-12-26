@@ -229,7 +229,7 @@ fn page(
     ["ai", _, ..] -> #("/settings/ai", "AI")
     _ -> #("/settings", "Settings")
   }
-  layout.page(section.title, config, [
+  layout.page(section.title, layout.Settings, config, [
     html.p([], [html.a([attribute.href(parent.0)], [html.text(parent.1)])]),
     html.h1([], [html.text(section.title)]),
     html.p([], [html.text(section.help)]),

@@ -43,7 +43,7 @@ pub fn show(req: Request, conn: Connection, config: Config) -> Response {
           }
       })
     })
-  layout.page("Status", config, [
+  layout.page("Status", layout.Status, config, [
     html.h1([], [html.text("Status")]),
     case working {
       True ->

@@ -187,7 +187,7 @@ fn index_page(
   problems: List(Problem),
   new_key: Option(String),
 ) -> Response {
-  layout.page("Settings", config, [
+  layout.page("Settings", layout.Settings, config, [
     html.h1([], [html.text("Settings")]),
     layout.errors(list.map(problems, settings.describe)),
     html.h2([], [html.text("Panels")]),
@@ -338,7 +338,7 @@ fn panel_page(
 ) -> Response {
   let path = ["panels", id]
   let action = "/settings/panels/" <> id
-  layout.page(id, config, [
+  layout.page(id, layout.Settings, config, [
     html.p([], [
       html.a([attribute.href("/settings")], [html.text("Settings")]),
     ]),

@@ -1,44 +1,49 @@
 //// The frame every page shares.
 
-import gazeta/config.{type Config, type Mode, Appearance, Dark, Light, System}
+import gazeta/config.{type Config, Appearance, Dark, Light, System}
 import gazeta/theme
+import gazeta/web/icon
 import gleam/list
 import lustre/attribute.{attribute as attr, class}
 import lustre/element.{type Element}
 import lustre/element/html
 import wisp.{type Response}
 
+/// Where a page is in the menu.
+pub type Place {
+  Today
+  Saved
+  Feeds
+  Settings
+  Status
+  /// Reached from another page, such as an article.
+  Elsewhere
+}
+
 pub fn page(
   title: String,
+  place: Place,
   config: Config,
   content: List(Element(a)),
 ) -> Response {
-  document(title, config, "inside", [
-    html.header([class("site")], [
-      html.a([class("site-name"), attribute.href("/")], [
-        html.text(config.general.title),
-      ]),
-      navigation(),
-    ]),
-    html.main([], content),
-  ])
+  document(title, config, "inside", [bar(place), html.main([], content)])
 }
 
 /// A front page: the paper's name across the top, then `dateline`.
 pub fn front(
   title: String,
+  place: Place,
   config: Config,
   dateline: List(Element(a)),
   content: List(Element(a)),
 ) -> Response {
   document(title, config, "front", [
-    navigation(),
+    bar(place),
     html.header([class("masthead")], [
       html.h1([], [html.text(config.general.title)]),
       ..dateline
     ]),
     html.main([], content),
-    mode_switch(config.appearance.mode),
   ])
 }
 
@@ -51,41 +56,46 @@ pub fn bare_page(
   document(title, config, "bare", [html.main([], content)])
 }
 
-fn navigation() -> Element(a) {
-  html.nav([class("pages"), attr("aria-label", "Pages")], [
-    html.a([attribute.href("/saved")], [html.text("Saved")]),
-    html.a([attribute.href("/feeds")], [html.text("Feeds")]),
-    html.a([attribute.href("/settings")], [html.text("Settings")]),
-    html.a([attribute.href("/status")], [html.text("Status")]),
+/// The same on every page, so nothing moves when going from one to another.
+fn bar(current: Place) -> Element(a) {
+  let link = fn(place, address, label) {
+    let here = case place == current {
+      True -> attr("aria-current", "page")
+      False -> attribute.none()
+    }
+    html.a([attribute.href(address), here], [html.text(label)])
+  }
+  html.div([class("bar")], [
+    html.nav([class("pages"), attr("aria-label", "Pages")], [
+      link(Today, "/", "Today"),
+      link(Saved, "/saved", "Saved"),
+      link(Feeds, "/feeds", "Feeds"),
+      link(Settings, "/settings", "Settings"),
+      link(Status, "/status", "Status"),
+    ]),
+    mode_switch(),
   ])
 }
 
-fn mode_switch(current: Mode) -> Element(a) {
-  let button = fn(mode, label) {
+/// A button for each mode, which goes to the next one. The stylesheet shows
+/// that of the mode in use.
+fn mode_switch() -> Element(a) {
+  let button = fn(mode, next, label) {
     html.button(
       [
-        attr("formaction", "?mode=" <> config.mode_name(mode)),
-        attr("aria-pressed", case mode == current {
-          True -> "true"
-          False -> "false"
-        }),
+        attr("formaction", "?mode=" <> config.mode_name(next)),
+        attr("data-of", config.mode_name(mode)),
+        attr("aria-label", label),
+        attribute.title(label),
       ],
-      [html.text(label)],
+      [icon.mode(mode)],
     )
   }
-  html.form(
-    [
-      class("mode"),
-      attribute.id("mode"),
-      attribute.method("post"),
-      attr("aria-label", "Light or dark"),
-    ],
-    [
-      button(Light, "Light"),
-      button(Dark, "Dark"),
-      button(System, "As the device"),
-    ],
-  )
+  html.form([class("mode"), attribute.method("post")], [
+    button(System, Light, "Colors follow the device. Change to light"),
+    button(Light, Dark, "Light. Change to dark"),
+    button(Dark, System, "Dark. Change to follow the device"),
+  ])
 }
 
 fn document(
@@ -102,6 +112,9 @@ fn document(
   let Appearance(theme:, mode:) = config.appearance
   let stylesheet = fn(address) {
     html.link([attribute.rel("stylesheet"), attribute.href(address)])
+  }
+  let script = fn(address) {
+    html.script([attribute.src(address), attribute.type_("module")], "")
   }
   html.html([attr("lang", "en"), attr("data-mode", config.mode_name(mode))], [
     html.head([], [
@@ -120,12 +133,15 @@ fn document(
         }),
       ]),
       html.title([], title),
+      html.link([
+        attribute.rel("icon"),
+        attribute.href("/static/favicon.svg"),
+        attribute.type_("image/svg+xml"),
+      ]),
       stylesheet("/static/base.css"),
       stylesheet(theme.stylesheet(theme)),
-      html.script(
-        [attribute.src("/static/keys.js"), attribute.type_("module")],
-        "",
-      ),
+      script("/static/mode.js"),
+      script("/static/keys.js"),
     ]),
     html.body([class(kind)], body),
   ])
