@@ -125,6 +125,23 @@
   .panel-list .item img { max-height: 80vh; margin: .5rem 0; }
   .row .item { padding-bottom: .3rem; }
 
+  /* A long text on a small screen: its first lines, until it is opened */
+  .more { display: none; }
+  @media (max-width: 44.99rem) {
+    .fold:not(:has(.more :checked)) .folded {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden;
+    }
+    /* Room for a finger, also around a number */
+    .links { gap: 0; margin-top: 0; }
+    .links a { display: block; padding: .55rem .9rem; }
+    .links li:first-child a { padding-left: 0; }
+    .declared a { padding: .4rem 1rem .4rem 0; margin: -.4rem 0; }
+    .more { display: block; width: fit-content; margin: 0; padding: .4rem 1rem .4rem 0; font-weight: 400; color: var(--soft); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: .18em; cursor: pointer; }
+    .more:has(:checked) { display: none; }
+    .more:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .more input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+  }
+
   /* Items that are only a title: many to a page */
   .group-lines > h3 { font-size: 1.25em; margin-bottom: .5rem; }
   .panel-list .group-lines > ul { columns: 3 17rem; column-gap: 2.5rem; }
@@ -143,7 +160,7 @@
   .lead:last-child { border: 0; margin: 0; }
   .lead h3 { font-size: clamp(1.9rem, 4.8vw, 3.2rem); line-height: 1.06; margin-bottom: 1rem; }
   .lead .text { columns: 2 20rem; column-gap: 3rem; }
-  .lead .text > :first-child { margin-top: 0; }
+  .lead .text > :first-child, .lead .folded > :first-child { margin-top: 0; }
   .lead img { margin: 0 auto 1rem; }
 
   .panel-cards ul:not(.links) { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.5rem; }

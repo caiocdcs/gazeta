@@ -356,6 +356,31 @@ pub fn is_published(
   |> result.map(option.is_some)
 }
 
+/// Whether the edition is out and nobody was told yet.
+pub fn is_unannounced(
+  conn: Connection,
+  date: Date,
+) -> Result(Bool, sqlight.Error) {
+  one_date(
+    conn,
+    "SELECT date FROM editions WHERE date = ? AND announced_at IS NULL",
+    [date],
+  )
+  |> result.map(option.is_some)
+}
+
+pub fn set_announced(
+  conn: Connection,
+  date: Date,
+) -> Result(Nil, sqlight.Error) {
+  db.run(
+    conn,
+    "UPDATE editions SET announced_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+     WHERE date = ?",
+    [sqlight.text(calendar.to_rfc3339_full_date(date))],
+  )
+}
+
 pub fn latest(conn: Connection) -> Result(Option(Date), sqlight.Error) {
   one_date(conn, "SELECT date FROM editions ORDER BY date DESC LIMIT 1", [])
 }

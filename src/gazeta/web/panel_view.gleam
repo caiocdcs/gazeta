@@ -38,7 +38,7 @@ fn lead(item: Item) -> Element(a) {
     source(item),
     heading(item),
     linked_image(item),
-    html.div([class("text")], [paragraphs(item.text), links(item)]),
+    html.div([class("text")], [foldable(item.text), links(item)]),
   ])
 }
 
@@ -103,7 +103,7 @@ fn list_item(item: Item) -> Element(a) {
         source(item),
         heading(item),
         linked_image(item),
-        paragraphs(item.text),
+        foldable(item.text),
         links(item),
       ]
     }),
@@ -187,6 +187,29 @@ fn paragraphs(text: Option(String)) -> Element(a) {
     |> list.map(fn(part) { html.p([], [html.text(string.trim(part))]) })
     |> element.fragment
   })
+}
+
+/// Longer than about four lines on a phone.
+const long_text = 240
+
+/// A long text is cut on small screens until it is opened. A checkbox does
+/// that without JavaScript, and larger screens hide it.
+fn foldable(text: Option(String)) -> Element(a) {
+  case text {
+    Some(long) ->
+      case string.length(long) > long_text {
+        True ->
+          html.div([class("fold")], [
+            html.div([class("folded")], [paragraphs(text)]),
+            html.label([class("more")], [
+              html.input([attribute.type_("checkbox")]),
+              html.text("Show all"),
+            ]),
+          ])
+        False -> paragraphs(text)
+      }
+    None -> element.none()
+  }
 }
 
 fn image(item: Item) -> Element(a) {

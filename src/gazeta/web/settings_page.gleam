@@ -210,6 +210,10 @@ fn index_page(
     ]),
     html.h2([], [html.text("Paper")]),
     html.ul([class("declared")], [
+      section("notify", "Notification", case config.ntfy {
+        Some(_) -> "on"
+        None -> "off"
+      }),
       section("appearance", "Appearance", config.appearance.theme),
     ]),
     html.h2([], [html.text("General")]),

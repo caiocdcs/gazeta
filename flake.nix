@@ -48,6 +48,26 @@
           "[packages]\n" + lib.concatMapStrings (p: "${p.name} = \"${p.version}\"\n") hexPackages
         );
 
+        # What is in manifest.toml, for the audit. Not osv-scanner's own format:
+        # it skips Hex packages there without a word.
+        sbom = pkgs.writeText "sbom.cdx.json" (
+          builtins.toJSON {
+            bomFormat = "CycloneDX";
+            specVersion = "1.5";
+            version = 1;
+            components = map (p: {
+              type = "library";
+              inherit (p) name version;
+              purl = "pkg:hex/${p.name}@${p.version}";
+            }) hexPackages;
+          }
+        );
+        audit = pkgs.writeShellApplication {
+          name = "audit";
+          runtimeInputs = [ pkgs.osv-scanner ];
+          text = "osv-scanner scan source --lockfile ${sbom}";
+        };
+
         # Source, deps and toolchain shared by the package and the checks.
         gleamArgs = {
           version = (builtins.fromTOML (builtins.readFile ./gleam.toml)).version;
@@ -168,7 +188,10 @@
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { inherit container; };
 
-        apps.default = flake-utils.lib.mkApp { drv = gazeta; };
+        apps = {
+          default = flake-utils.lib.mkApp { drv = gazeta; };
+          audit = flake-utils.lib.mkApp { drv = audit; };
+        };
 
         checks = {
           inherit gazeta;

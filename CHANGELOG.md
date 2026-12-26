@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
+### Added
+
+- A push to your phone when the edition is out, through ntfy, with the top stories and a link: `[settings.notify]`.
+- On small screens long texts show their first lines, and "Show all" opens the rest.
+- `just audit` checks the dependencies against the OSV database, also in CI and once a week.
+
+### Changed
+
+- Themes: the text of a main item can be inside `.fold`, so use `.lead .text p` instead of `.lead .text > p`.
+
 ## [0.0.5] - 2026-12-26
 
 ### Added

@@ -92,6 +92,8 @@ fn handle(req: request.Request(mist.Connection), marks: Subject(Message)) {
   case request.path_segments(req) {
     ["greader", ..path] -> reader(req, path, marks)
     ["ai", "chat", "completions"] -> model(req)
+    ["ntfy"] -> ntfy(req, marks)
+    ["ntfy", "sent"] -> sent(marks)
     ["posts", id] -> site(id)
     ["moved"] ->
       answer(302, "") |> response.set_header("location", "/posts/1002")
@@ -506,4 +508,26 @@ fn dictionary(req: request.Request(a)) {
     Ok("glorbe") | Error(Nil) -> answer(404, "")
     Ok(_) -> answer(200, "==Spanish==\n\n==Italian==\n\n==French==\n")
   }
+}
+
+/// Keeps what is pushed; each under its own number, as two can be alike.
+fn ntfy(req: request.Request(mist.Connection), marks: Subject(Message)) {
+  let body =
+    mist.read_body(req, 1_000_000)
+    |> result.replace_error(Nil)
+    |> result.try(fn(req) { bit_array.to_string(req.body) })
+    |> result.unwrap("")
+  let number = int.to_string(int.random(1_000_000_000))
+  process.send(marks, Change([body], "push " <> number, True))
+  answer(200, "{}")
+}
+
+/// Every push, one to a line.
+fn sent(marks: Subject(Message)) {
+  process.call(marks, 1000, Get)
+  |> set.to_list
+  |> list.filter(fn(mark) { string.starts_with(mark.0, "push ") })
+  |> list.map(fn(mark) { mark.1 })
+  |> string.join("\n")
+  |> answer(200, _)
 }

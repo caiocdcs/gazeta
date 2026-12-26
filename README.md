@@ -10,6 +10,7 @@ finish.
   A [theme](docs/themes.md) is one stylesheet.
 - **AI if you want it.** Summaries and top stories told from several feeds, with any OpenAI-compatible API, also on
   your own machine. Every prompt is yours to change. Without it you get excerpts.
+- **It tells you when it is out.** A push to your phone through ntfy, with the top stories and a link.
 - **Everything is a setting.** In the UI, a config file or the environment, including every address it calls.
 - **Easy to run.** One service with SQLite and nothing else.
 

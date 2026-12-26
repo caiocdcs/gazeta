@@ -3,6 +3,7 @@
 //// while the app was down comes out at the next start.
 
 import gazeta/activity.{type Change, Began, Idle, Syncing}
+import gazeta/announcement
 import gazeta/article
 import gazeta/clock
 import gazeta/config.{type Boot, type Config}
@@ -39,6 +40,8 @@ type State {
     last_sync: Option(LastSync),
     /// When an edition was last made or mended.
     last_made: Option(Int),
+    /// When telling that the edition is out was last tried.
+    last_told: Option(Int),
   )
 }
 
@@ -72,7 +75,15 @@ pub fn start(
     process.send_after(self, first_check_ms, Check)
     // In case the last one ended halfway.
     tell(Began(Idle))
-    State(boot:, database:, self:, tell:, last_sync: None, last_made: None)
+    State(
+      boot:,
+      database:,
+      self:,
+      tell:,
+      last_sync: None,
+      last_made: None,
+      last_told: None,
+    )
     |> actor.initialised
     |> actor.returning(self)
     |> Ok
@@ -88,8 +99,8 @@ fn handle(state: State, message: Message) -> actor.Next(State, Message) {
       log(Error(error))
       state
     }
-    Ok(work) ->
-      case message {
+    Ok(work) -> {
+      let state = case message {
         Check -> do_what_is_due(state, work)
         Sync(asked_ms) ->
           case
@@ -104,6 +115,8 @@ fn handle(state: State, message: Message) -> actor.Next(State, Message) {
             False -> state
           }
       }
+      announce(state, work)
+    }
   }
   state.tell(Began(Idle))
   case message {
@@ -164,6 +177,7 @@ pub fn perform(boot: Boot, database: String, message: Message) -> Nil {
       tell: fn(_) { Nil },
       last_sync: None,
       last_made: None,
+      last_told: None,
     )
   let _ = handle(state, message)
   Nil
@@ -236,6 +250,40 @@ fn make(state: State, work: Work) -> State {
     Error(_) -> Nil
   }
   State(..state, last_made: Some(clock.monotonic_ms()))
+}
+
+/// Says once that today's edition is out. When that fails, it is tried again
+/// at the pace of mending.
+fn announce(state: State, work: Work) -> State {
+  let now = clock.monotonic_ms()
+  case work.config.ntfy {
+    Some(ntfy) -> {
+      let #(database, today) = #(state.database, work.now.date)
+      case db.with(database, edition.is_unannounced(_, today)) {
+        Ok(True) ->
+          case is_mend_due(state.last_told, now) {
+            True -> {
+              announcement.send(
+                database,
+                work.config,
+                ntfy,
+                state.boot.public_url,
+                today,
+              )
+              |> log
+              State(..state, last_told: Some(now))
+            }
+            False -> state
+          }
+        Ok(False) -> State(..state, last_told: None)
+        Error(error) -> {
+          log(Error(error))
+          state
+        }
+      }
+    }
+    None -> state
+  }
 }
 
 /// Then the edition stays as it is.

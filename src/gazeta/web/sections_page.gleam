@@ -1,9 +1,10 @@
-//// `/settings/reader`, `/settings/extract`, `/settings/ai` and
+//// `/settings/reader`, `/settings/extract`, `/settings/notify`, `/settings/ai` and
 //// `/settings/ai/<task>`: groups of settings with a page of their own.
 
 import gazeta/ai
 import gazeta/config.{type Config}
 import gazeta/extract
+import gazeta/ntfy
 import gazeta/settings.{type Field, type Problem}
 import gazeta/sync
 import gazeta/web.{type Context}
@@ -58,6 +59,8 @@ pub fn handle(
     ["reader"] -> save(req, conn, config, reader())
     ["reader", "test"] -> test_saved(req, config, reader())
     ["extract"] -> save(req, conn, config, extract())
+    ["notify"] -> save(req, conn, config, notify(ctx))
+    ["notify", "test"] -> test_saved(req, config, notify(ctx))
     ["ai"] -> save(req, conn, config, ai())
     ["ai", "test"] -> test_saved(req, config, ai())
     ["ai", name] ->
@@ -115,6 +118,32 @@ fn extract() -> Section {
     path: ["extract"],
     fields: settings.fields(extract.spec()),
     check: None,
+    more: element.none(),
+  )
+}
+
+fn notify(ctx: Context) -> Section {
+  Section(
+    title: "Notification",
+    help: "A push to your phone when the day's edition is out, with its top stories and a link. It goes through ntfy, a free app and server you can also run yourself.",
+    path: ["notify"],
+    fields: settings.fields(ntfy.spec()),
+    check: Some(fn(config: Config) {
+      case config.ntfy {
+        None -> [Error("Set its address first")]
+        Some(ntfy) -> [
+          ntfy.send(
+            ntfy,
+            ntfy.Push(
+              title: config.general.title,
+              message: "This is a test.",
+              click: ctx.boot.public_url,
+            ),
+          )
+          |> result.replace("Sent: look at your phone"),
+        ]
+      }
+    }),
     more: element.none(),
   )
 }

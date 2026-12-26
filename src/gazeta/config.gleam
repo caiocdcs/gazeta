@@ -8,6 +8,7 @@ import gazeta/clock
 import gazeta/db
 import gazeta/extract.{type Extract}
 import gazeta/greader
+import gazeta/ntfy.{type Ntfy}
 import gazeta/panel.{type Collect}
 import gazeta/panel/registry
 import gazeta/settings.{
@@ -61,6 +62,8 @@ pub type Config {
     reader: Option(Reader),
     extract: Extract,
     ai: Option(Ai),
+    /// Where to say that an edition is out.
+    ntfy: Option(Ntfy),
   )
 }
 
@@ -468,13 +471,21 @@ fn describe_toml_error(error: tom.ParseError) -> String {
 /// UI may still provide it, and the status page shows it.
 fn problems(fixed: Table, themes: List(String)) -> List(Problem) {
   let general =
-    dict.drop(fixed, ["panels", "appearance", "reader", "extract", "ai"])
+    dict.drop(fixed, [
+      "panels",
+      "appearance",
+      "reader",
+      "extract",
+      "ai",
+      "notify",
+    ])
     |> problems_of(general_spec(), _, ["settings"])
   let appearance =
     section(fixed, "appearance", problems_of(appearance_spec(themes), _, []))
   let reader = section(fixed, "reader", problems_of(reader_spec(), _, []))
   let extract = section(fixed, "extract", problems_of(extract.spec(), _, []))
   let ai = section(fixed, "ai", ai.problems)
+  let notify = section(fixed, "notify", problems_of(ntfy.spec(), _, []))
   let panels = case dict.get(fixed, "panels") {
     Error(Nil) -> []
     Ok(Table(panels)) ->
@@ -491,7 +502,7 @@ fn problems(fixed: Table, themes: List(String)) -> List(Problem) {
       })
     Ok(_) -> [Problem(["settings", "panels"], Invalid("must be a table"))]
   }
-  list.flatten([general, appearance, reader, extract, ai, panels])
+  list.flatten([general, appearance, reader, extract, ai, notify, panels])
 }
 
 /// The problems of one table under `settings`.
@@ -580,6 +591,7 @@ pub fn from_layers(boot: Boot, saved: Table) -> Config {
       settings.table(all, "extract"),
     ),
     ai: ai.from_settings(settings.table(all, "ai")),
+    ntfy: settings.read_leniently(ntfy.spec(), settings.table(all, "notify")),
   )
 }
 

@@ -47,7 +47,7 @@
 .panel-list .item:not(.line, .lead) .source::after { content: ":"; }
 .panel-list .item:not(.line, .lead) .source + h3 { display: inline; font-size: 1.15em; margin-left: .3em; }
 
-.lead .text > p:first-child::first-letter {
+.lead .text p:first-child::first-letter {
   float: left; font-family: var(--display); font-size: 5.1em; line-height: .7; padding: .09em .07em 0 0;
 }
 

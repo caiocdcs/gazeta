@@ -46,6 +46,15 @@ public_url = "http://localhost:8000"
 # theme = "gazette"              # or "plain", or one of yours: docs/themes.md
 # mode = "system"                # or "light", "dark"
 
+# --- Notification ----------------------------------------------------------
+# A push when the edition is out, through ntfy (https://ntfy.sh). Without a url
+# there is none.
+
+[settings.notify]
+# url = "https://ntfy.sh"
+# topic = "gazeta"               # what your phone follows; hard to guess on a public server
+# token = "..."                  # better: GAZETA_SETTINGS__NOTIFY__TOKEN
+
 # --- Full articles --------------------------------------------------------
 # Many feeds have only the start of an article; the rest comes from its site.
 

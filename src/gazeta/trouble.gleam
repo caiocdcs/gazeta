@@ -15,12 +15,15 @@ pub type Trouble {
 pub type Topic {
   Summaries
   Stories
+  /// The push that says the edition is out.
+  Announcement
 }
 
 fn name(topic: Topic) -> String {
   case topic {
     Summaries -> "summaries"
     Stories -> "stories"
+    Announcement -> "announcement"
   }
 }
 
@@ -70,7 +73,9 @@ pub fn all(conn: Connection) -> Result(List(Trouble), sqlight.Error) {
     list.filter_map(_, fn(row) {
       let #(topic, day, reason, tries) = row
       use topic <- result.try(
-        list.find([Summaries, Stories], fn(known) { name(known) == topic }),
+        list.find([Summaries, Stories, Announcement], fn(known) {
+          name(known) == topic
+        }),
       )
       use day <- result.map(calendar.parse_rfc3339_full_date(day))
       Trouble(topic:, day:, reason:, tries:)

@@ -1,9 +1,11 @@
 import gazeta/panel.{Item, Panel}
+import gazeta/web/panel_view
 import gleam/bit_array
 import gleam/json
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/string
+import lustre/element
 
 fn with_item(item: String) {
   panel.from_json("{\"title\":\"T\",\"items\":[" <> item <> "]}")
@@ -84,4 +86,20 @@ pub fn ids_test() {
   assert list.all(["a", "new-week_2"], panel.valid_id)
   assert !list.any(["", "A", "a.b", "a/b", "é"], panel.valid_id)
   assert !panel.valid_id(string.repeat("a", 41))
+}
+
+pub fn only_long_texts_fold_test() {
+  let view = fn(length) {
+    let item =
+      panel.Item(
+        ..panel.empty_item(),
+        title: option.Some("Title"),
+        text: option.Some(string.repeat("a", length)),
+      )
+    panel.Panel("News", panel.Listed, option.None, [item])
+    |> panel_view.view("news", _)
+    |> element.to_string
+  }
+  assert string.contains(view(241), "Show all")
+  assert !string.contains(view(240), "Show all")
 }

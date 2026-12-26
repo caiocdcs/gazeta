@@ -16,6 +16,7 @@
   "lockFileMaintenance": {
     "enabled": true
   },
+  "osvVulnerabilityAlerts": true,
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "labels": [

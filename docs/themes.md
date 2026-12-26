@@ -61,6 +61,7 @@ These classes stay the same between releases:
 | `.lead` | the main item of a panel |
 | `.group`, `.group-lines` | items under one heading; the second when they are only titles |
 | `.item`, `.line`, `.value`, `.source`, `.links` | an item and its parts |
+| `.fold`, `.folded`, `.more` | a long text, what is cut on small screens, and what opens it |
 | `.article`, `.summary`, `.body` | an article |
 | `.finished` | the end of an edition |
 | `.notice` | the note that a newer edition is there |

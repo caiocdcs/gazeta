@@ -47,9 +47,14 @@ test:
 # Formatting + tests, before a commit
 check: fmt-check test
 
-# Everything CI checks, through Nix
+# Check dependencies against the OSV vulnerability database
+audit:
+    nix run .#audit
+
+# Everything CI checks: the flake checks and the audit
 ci:
     nix flake check --print-build-logs
+    nix run .#audit
 
 # Nix build; result in ./result
 nix-build:

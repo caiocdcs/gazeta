@@ -139,6 +139,7 @@ fn describe_trouble(trouble: Trouble) -> String {
   case trouble.topic {
     trouble.Summaries -> "Some articles have no summary yet: "
     trouble.Stories -> "The top stories are missing: "
+    trouble.Announcement -> "The notification could not be sent: "
   }
   <> trouble.reason
 }
