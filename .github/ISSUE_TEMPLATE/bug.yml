@@ -1,0 +1,31 @@
+name: Bug
+description: Something in Gazeta doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The image tag, or the release or commit you run.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install
+      options: [Container, NixOS, Nix]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: What Gazeta logged, and what the Status page says. Check them for addresses or keys you don't want to share.
+      render: text

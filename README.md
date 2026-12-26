@@ -1,7 +1,17 @@
 # Gazeta
 
+[![CI](https://github.com/caiocdcs/gazeta/actions/workflows/ci.yml/badge.svg)](https://github.com/caiocdcs/gazeta/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/caiocdcs/gazeta)](https://github.com/caiocdcs/gazeta/releases)
+[![License](https://img.shields.io/github/license/caiocdcs/gazeta)](LICENSE)
+
 A self-hosted daily newspaper made of panels. Once a day it collects what you care about into one page that you can
 finish.
+
+![The front page](docs/screenshots/front.png)
+
+| Dark | On a phone |
+|---|---|
+| ![Dark mode](docs/screenshots/dark.png) | <img src="docs/screenshots/phone.png" alt="On a phone" width="390"> |
 
 - **Everything is a panel.** Weather, a status table, last night's backups. Add your own with one `curl`.
 - **News from your feeds.** Reads from FreshRSS, Miniflux or any Google Reader API server. Blogs that post rarely come
@@ -24,18 +34,33 @@ just push-example   # in another terminal: a panel from outside
 
 ## Run it
 
+### With Docker
+
 ```sh
-cp gazeta.example.toml gazeta.toml   # optional: everything can be set in the UI
-nix run
+curl -o compose.yml https://raw.githubusercontent.com/caiocdcs/gazeta/main/compose.example.yml
+mkdir -p data          # before the first start, so it is yours
+docker compose up -d
 ```
 
-Open <http://localhost:8000> right away: the first browser to get there creates the account. Data goes to `./data`.
+The image is `ghcr.io/caiocdcs/gazeta`, for amd64 and arm64. It runs as `1000:1000`; if your user isn't 1000 (`id -u`),
+change `user:` in `compose.yml`. `just container` builds it yourself, on Linux.
+
+Open <http://localhost:8000> right away: the first browser to get there creates the account.
+
+### With Nix
+
+```sh
+cp gazeta.example.toml gazeta.toml   # optional: everything can be set in the UI
+nix run github:caiocdcs/gazeta
+```
+
+Data goes to `./data`.
 
 ### On NixOS
 
 ```nix
 {
-  inputs.gazeta.url = "git+https://…";   # this repository
+  inputs.gazeta.url = "github:caiocdcs/gazeta";
 
   # in the machine's modules:
   imports = [ gazeta.nixosModules.default ];
@@ -51,11 +76,6 @@ Open <http://localhost:8000> right away: the first browser to get there creates 
 ```
 
 `settings` takes everything in `gazeta.example.toml`; [nix/module.nix](nix/module.nix) has the other options.
-
-### In a container
-
-`just container` builds the image on Linux and loads it into Docker. Then follow
-[compose.example.yml](compose.example.yml).
 
 ### Backups
 
@@ -84,6 +104,10 @@ See [docs/panels.md](docs/panels.md).
 
 `just` lists the recipes. `just check` before a commit; `just ci` is what CI runs. [AGENTS.md](AGENTS.md) has the
 conventions.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## License
 

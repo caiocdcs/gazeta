@@ -47,7 +47,7 @@
       ]
     },
     {
-      "groupName": "forgejo actions",
+      "groupName": "actions",
       "matchManagers": [
         "github-actions"
       ]

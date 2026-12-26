@@ -164,6 +164,7 @@
             User = "1000:1000";
             ExposedPorts."8000/tcp" = { };
             Volumes."/data" = { };
+            Labels."org.opencontainers.image.source" = "https://github.com/caiocdcs/gazeta";
           };
         };
 

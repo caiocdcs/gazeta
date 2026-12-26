@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish the CHANGELOG section of vX.Y.Z as a release on every public mirror:
 # each git remote on github.com (via `gh`) or codeberg.org (via `tea --login
-# codeberg`). The private forge gets its release from .forgejo/workflows/release.yml.
+# codeberg`). A Forgejo remote gets its release from .forgejo/workflows/release.yml.
 #
 #   scripts/release-public.sh X.Y.Z
 #

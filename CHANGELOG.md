@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+### Added
+
+- A container image for amd64 and arm64: `ghcr.io/caiocdcs/gazeta`.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

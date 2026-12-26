@@ -1,6 +1,5 @@
-# Copy to compose.yml. Until there is a published image, build it with Nix:
+# Copy to compose.yml, then:
 #
-#   just container       # loads gazeta:latest into Docker
 #   mkdir -p data        # else Docker creates it owned by root
 #   docker compose up -d
 #
@@ -10,7 +9,7 @@
 
 services:
   gazeta:
-    image: gazeta:latest
+    image: ghcr.io/caiocdcs/gazeta:latest
     ports:
       - "8000:8000"
     volumes:
