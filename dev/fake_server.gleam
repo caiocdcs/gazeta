@@ -100,6 +100,7 @@ fn handle(req: request.Request(mist.Connection), marks: Subject(Message)) {
     ["panel"] -> answer(200, panel)
     ["feed.xml"] -> answer(200, rss)
     ["calendar.ics"] -> answer(200, agenda)
+    ["dictionary", "w", "index.php"] -> dictionary(req)
     ["wikipedia", "featured", _, _, _] -> answer(200, wikipedia_day)
     ["wikipedia", "onthisday", "selected", _, _] ->
       answer(200, wikipedia_history)
@@ -437,11 +438,14 @@ fn model(req: request.Request(mist.Connection)) {
     "poet", _ ->
       case
         string.contains(text, "word in Italian"),
-        string.contains(text, "word in Spanish")
+        string.contains(text, "word in Spanish"),
+        string.contains(text, "word in French")
       {
-        True, _ -> word(text, "il prezzemolo", "la farfalla")
-        _, True -> word(text, "la madrugada", "la sobremesa")
-        False, False -> poem(text)
+        // The dictionary doesn't have the first.
+        _, _, True -> word(text, "le glorbe", "la grenouille")
+        True, _, _ -> word(text, "il prezzemolo", "la farfalla")
+        _, True, _ -> word(text, "la madrugada", "la sobremesa")
+        False, False, False -> poem(text)
       }
     "reader", _ ->
       case string.contains(text, only_on_site) {
@@ -490,6 +494,16 @@ fn word(text: String, first: String, second: String) {
   say(
     "{\"word\": \""
     <> word
+    <> "\", \"entry\": \""
+    <> string.drop_start(word, 3)
     <> "\", \"meaning\": \"What it means.\", \"example\": \"How it is used. (The same, translated.)\"}",
   )
+}
+
+/// Has every word but one, in every language of the demo.
+fn dictionary(req: request.Request(a)) {
+  case request.get_query(req) |> result.try(list.key_find(_, "title")) {
+    Ok("glorbe") | Error(Nil) -> answer(404, "")
+    Ok(_) -> answer(200, "==Spanish==\n\n==Italian==\n\n==French==\n")
+  }
 }

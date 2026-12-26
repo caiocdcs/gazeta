@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-26
+
+### Added
+
+- Each word of the `words` panel is looked up in Wiktionary before it is printed, and links to its page there. The
+  AI chooses again when the word doesn't exist in that language.
+- A level for each language of the `words` panel, such as `Italian: A1`.
+
 ## [0.0.4] - 2026-12-26
 
 ### Fixed

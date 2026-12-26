@@ -136,12 +136,14 @@ public_url = "http://localhost:8000"
 # min_age_days = 30
 
 # A word a day in each language you are learning. Add a language to the list
-# and it is there in the next edition.
+# and it is there in the next edition. Every word is looked up in Wiktionary
+# first, and links to its page there.
 # [settings.panels.words]
 # type = "words"
-# languages = ["Spanish", "Italian"]
+# languages = ["Spanish: B1", "Italian: A1"]   # the level, A1 to C2, is optional
 # explain_in = "English"
 # request = "..."                # what kind of words
+# dictionary = "https://en.wiktionary.org"
 
 # What the AI answers to a prompt. It sees its earlier answers, to say
 # something new every day.

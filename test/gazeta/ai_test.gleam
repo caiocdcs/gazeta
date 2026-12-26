@@ -6,6 +6,7 @@ import gazeta/db
 import gazeta/download
 import gazeta/edition
 import gazeta/extract
+import gazeta/panel
 import gazeta/press
 import gazeta/settings
 import gazeta/story
@@ -32,6 +33,7 @@ story = { model = \"writer\" }
 prompt = { model = \"poet\" }
 "
 
+/// `@` in `more` is the fake server's address.
 fn start(name: String, more: String) -> #(web.Context, String) {
   let url = "http://127.0.0.1:" <> int.to_string(fake_server.start(0))
   let ctx = support.context(name, "
@@ -45,7 +47,7 @@ allow_private = true
 type = \"news\"
 [settings.ai]
 url = \"" <> url <> "/ai/\"
-" <> more)
+" <> string.replace(more, "@", url))
   #(ctx, url)
 }
 
@@ -266,6 +268,7 @@ pub fn each_language_has_its_word_test() {
     let #(ctx, _) = start(name, models <> "
 [settings.panels.words]
 type = \"words\"
+dictionary = \"@/dictionary\"
 languages = " <> languages)
     fn(day) {
       let assert Ok(Nil) =
@@ -298,6 +301,43 @@ languages = " <> languages)
     ]
   let one = words("words-one", "[\"Italian\"]")
   assert one(support.day(24)).0 == "Word of the day"
+}
+
+/// The item of a panel with one language.
+fn one_word(name: String, settings: String) -> panel.Item {
+  let #(ctx, _) =
+    start(
+      name,
+      models <> "\n[settings.panels.words]\ntype = \"words\"\n" <> settings,
+    )
+  let day = support.day(24)
+  let assert Ok(Nil) =
+    edition.remake(ctx.database, current(ctx), day, ["words"], support.quiet)
+  let assert Ok([entry]) = db.with(ctx.database, edition.entries(_, day))
+  let assert edition.Fresh(panel.Panel(items: [item], ..)) = entry.state
+  item
+}
+
+pub fn a_word_the_dictionary_lacks_is_not_printed_test() {
+  // The first word it is given for French is made up.
+  let item =
+    one_word(
+      "words-made-up",
+      "dictionary = \"@/dictionary\"\nlanguages = [\"French: a2\"]",
+    )
+  assert item.title == Some("la grenouille")
+  let assert Some(url) = item.url
+  assert string.ends_with(url, "/dictionary/wiki/grenouille#French")
+}
+
+pub fn a_word_nobody_could_check_says_so_test() {
+  let item =
+    one_word(
+      "words-unchecked",
+      "dictionary = \"http://127.0.0.1:1\"\nlanguages = [\"Italian\"]",
+    )
+  let assert Some(text) = item.text
+  assert string.contains(text, "could not be reached")
 }
 
 pub fn picking_ignores_what_does_not_exist_test() {

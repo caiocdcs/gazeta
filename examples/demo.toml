@@ -26,7 +26,8 @@ prompt = { model = "poet" }
 
 [settings.panels.word]
 type = "words"
-languages = ["Spanish", "Italian"]
+languages = ["Spanish: B1", "Italian: A1"]
+dictionary = "http://127.0.0.1:8001/dictionary"
 
 [settings.panels.news]
 type = "news"

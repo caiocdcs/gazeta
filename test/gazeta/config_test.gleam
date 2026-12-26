@@ -78,6 +78,13 @@ pub fn bad_settings_are_named_test() {
     problems("[settings.panels.a]\ntype = \"wether\"", [])
   assert problems("[settings.panels.a]\ntype = \"words\"\nlanguages = []", [])
     == ["settings.panels.a.languages: must name at least one language"]
+  assert problems(
+      "[settings.panels.a]\ntype = \"words\"\nlanguages = [\"Italian: Z9\"]",
+      [],
+    )
+    == [
+      "settings.panels.a.languages: has a level that is none of A1, A2, B1, B2, C1, C2",
+    ]
   assert problems("[settings.panels.a]\ntype = \"http\"\nurl = \"ftp://x\"", [])
     == [
       "settings.panels.a.url: must be an http:// or https:// address",

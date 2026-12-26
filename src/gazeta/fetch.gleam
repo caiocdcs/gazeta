@@ -20,6 +20,15 @@ pub fn get(
   query query: List(#(String, String)),
   headers headers: List(#(String, String)),
 ) -> Result(String, String) {
+  get_any(url, query:, headers:) |> result.try(body)
+}
+
+/// Like `get`, but gives whatever is answered.
+pub fn get_any(
+  url: String,
+  query query: List(#(String, String)),
+  headers headers: List(#(String, String)),
+) -> Result(Response(String), String) {
   use req <- result.try(request(url))
   let present = request.get_query(req) |> result.unwrap([])
   case query {
@@ -27,7 +36,6 @@ pub fn get(
     _ -> request.set_query(req, list.append(present, query))
   }
   |> send(headers, timeout_ms)
-  |> result.try(body)
 }
 
 /// Sends a form and gives whatever is answered.
