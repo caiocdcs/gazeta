@@ -122,6 +122,10 @@ fn document(
       html.title([], title),
       stylesheet("/static/base.css"),
       stylesheet(theme.stylesheet(theme)),
+      html.script(
+        [attribute.src("/static/keys.js"), attribute.type_("module")],
+        "",
+      ),
     ]),
     html.body([class(kind)], body),
   ])

@@ -5,6 +5,7 @@
 //// none can run code in it.
 
 import gazeta/ai.{type Ai}
+import gazeta/greader
 import gazeta/settings.{type Spec}
 import gleam/bit_array
 import gleam/bool
@@ -82,6 +83,8 @@ pub type Job {
     database: String,
     /// When one is set up.
     ai: Option(Ai),
+    /// The feed reader, when one is connected.
+    reader: Option(greader.Account),
   )
 }
 

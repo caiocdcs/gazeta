@@ -13,7 +13,7 @@ finish.
 - **Everything is a setting.** In the UI, a config file or the environment, including every address it calls.
 - **Easy to run.** One service with SQLite and nothing else.
 
-Early days: more built-in panels are next.
+Early days: packages for NixOS and containers are next.
 
 ## Try it
 

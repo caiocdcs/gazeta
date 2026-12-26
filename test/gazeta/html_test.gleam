@@ -73,6 +73,15 @@ pub fn dropping_ends_where_the_element_ends_test() {
     == "<div>a <b>b</b> c</div>"
 }
 
+pub fn a_bare_ampersand_stays_test() {
+  let text = fn(html) { html.clean(html, None) |> html.to_text }
+  assert text("Q&A: tea & toast &amp; caf&eacute; &#233;")
+    == "Q&A: tea & toast & café é"
+  assert html.clean("<a href=\"https://a.example/?a=1&b=2&copy=3\">l</a>", None)
+    |> html.links
+    == ["https://a.example/?a=1&b=2&copy=3"]
+}
+
 pub fn text_test() {
   let text =
     html.clean(

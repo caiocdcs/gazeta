@@ -25,6 +25,52 @@ pub const forecast =
 pub const panel =
   "{\"title\":\"From another program\",\"display\":\"table\",\"items\":[{\"title\":\"Disk\",\"text\":\"tank\",\"value\":\"61%\"},{\"title\":\"Backups\",\"text\":\"last night\",\"value\":\"ok\"}]}"
 
+const rss =
+  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\"><channel>
+<title><![CDATA[The Harbour Log]]></title><link>https://harbour.example</link>
+<atom:link href=\"https://harbour.example/feed.xml\" rel=\"self\"/>
+<image><title>Logo</title><url>https://harbour.example/logo.png</url></image>
+<item><title><![CDATA[Ferries & fog]]></title><link>https://harbour.example/fog</link><description>&lt;p&gt;No boats &lt;b&gt;before noon&lt;/b&gt;.&lt;/p&gt;</description></item>
+<item><title>A new crane</title><link>https://harbour.example/crane</link><description>It lifts ninety tonnes.</description></item>
+<item><description>Seals were seen at the pier.</description><link>javascript:alert(1)</link></item>
+</channel></rss>"
+
+const agenda =
+  "BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:standup@example
+DTSTART;TZID=Europe/Paris:20260105T093000
+DTEND;TZID=Europe/Paris:20260105T094500
+RRULE:FREQ=DAILY
+SUMMARY:Morning call
+END:VEVENT
+BEGIN:VEVENT
+UID:swim@example
+DTSTART;TZID=Europe/Paris:20260105T183000
+DURATION:PT1H
+RRULE:FREQ=DAILY
+SUMMARY:Swimming with Ana\\, then dinner
+LOCATION:City pool
+END:VEVENT
+END:VCALENDAR
+"
+
+const wikipedia_day =
+  "{\"tfa\":{\"normalizedtitle\":\"Tidal clock\",\"extract\":\"A tidal clock follows the Moon rather than the Sun. Its single hand goes round once every twelve hours and twenty-five minutes, the usual time between two high waters.\",\"content_urls\":{\"desktop\":{\"page\":\"https://en.wikipedia.example/wiki/Tidal_clock\"}}},\"image\":{\"thumbnail\":{\"source\":\"https://images.example/harbour.jpg\"},\"file_page\":\"https://commons.example/harbour\",\"artist\":{\"text\":\"Ana Lima\"},\"license\":{\"type\":\"CC BY-SA 4.0\"},\"description\":{\"text\":\"The harbour at dawn\"}}}"
+
+const wikipedia_history =
+  "{\"selected\":[{\"year\":1968,\"text\":\"Three astronauts become the first people to orbit the Moon.\",\"pages\":[{\"content_urls\":{\"desktop\":{\"page\":\"https://en.wikipedia.example/wiki/Apollo_8\"}}}]},{\"year\":1914,\"text\":\"Soldiers on both sides of the Western Front stop fighting for Christmas.\",\"pages\":[{\"content_urls\":{\"desktop\":{\"page\":\"https://en.wikipedia.example/wiki/Christmas_truce\"}}}]},{\"year\":1818,\"text\":\"The carol Silent Night is sung for the first time.\",\"pages\":[{\"content_urls\":{\"desktop\":{\"page\":\"https://en.wikipedia.example/wiki/Silent_Night\"}}}]},{\"year\":1777,\"text\":\"James Cook reaches the island he names after Christmas.\",\"pages\":[{\"content_urls\":{\"desktop\":{\"page\":\"https://en.wikipedia.example/wiki/Kiritimati\"}}}]}]}"
+
+/// Kagi's, with a birth before an event as they do.
+fn kagi_history() -> String {
+  let now = timestamp.to_unix_seconds_and_nanoseconds(timestamp.system_time()).0
+  "{\"timestamp\":"
+  <> int.to_string(now)
+  <> ",\"events\":[{\"year\":\"1901\",\"type\":\"people\",\"content\":\"<b>Someone</b> was born.\"},{\"year\":\"1066\",\"type\":\"event\",\"content\":\"<b><a href=\\\"https://en.wikipedia.example/wiki/William\\\">William</a></b> was crowned.\"}]}"
+}
+
 /// Starts on `port`; 0 picks a free one. Gives the port in use.
 pub fn start(port: Int) -> Int {
   let started = process.new_subject()
@@ -52,6 +98,12 @@ fn handle(req: request.Request(mist.Connection), marks: Subject(Message)) {
     ["around"] -> answer(302, "") |> response.set_header("location", "/around")
     ["forecast"] -> answer(200, forecast)
     ["panel"] -> answer(200, panel)
+    ["feed.xml"] -> answer(200, rss)
+    ["calendar.ics"] -> answer(200, agenda)
+    ["wikipedia", "featured", _, _, _] -> answer(200, wikipedia_day)
+    ["wikipedia", "onthisday", "selected", _, _] ->
+      answer(200, wikipedia_history)
+    ["kagi.json"] -> answer(200, kagi_history())
     ["private"] ->
       case request.get_header(req, "authorization") |> result.unwrap("") {
         "Bearer right" -> answer(200, panel)
@@ -179,12 +231,17 @@ fn reader(
       let marks = process.call(marks, 1000, Get)
       let since =
         list.key_find(query, "ot") |> result.try(int.parse) |> result.unwrap(0)
+      let until =
+        list.key_find(query, "nt")
+        |> result.try(int.parse)
+        |> result.unwrap(now)
       let only_starred =
         list.key_find(query, "s") == Ok("user/-/state/com.google/starred")
       let only_unread = list.key_find(query, "xt") |> result.is_ok
       let found =
         list.filter(posts(), fn(post) {
           received(post) >= since
+          && received(post) <= until
           && { !only_starred || has(marks, "starred", post) }
           && { !only_unread || !has(marks, "read", post) }
         })

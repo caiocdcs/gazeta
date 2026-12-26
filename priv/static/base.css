@@ -109,6 +109,7 @@
   .panel-list .item { display: grid; grid-template-columns: auto 1fr; gap: 0 .8rem; padding-bottom: 1.2rem; }
   .panel-list .item > div:only-child { grid-column: 1 / -1; }
   .panel-list .item > .value { font-weight: 600; }
+  .panel-list .item > .value + div > p:first-child { margin-top: 0; }
   .row .item { padding-bottom: .3rem; }
 
   /* Items that are only a title: many to a page */
@@ -148,6 +149,12 @@
   .mode { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 1.25rem; margin: 2rem 0 0; }
   .mode button { padding: .6rem .2rem; border: 0; background: none; color: var(--soft); }
   .mode [aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-underline-offset: .3em; }
+
+  .keys { border: 1px solid var(--ink); border-radius: var(--radius); padding: 1.5rem; background: var(--paper); color: var(--ink); }
+  .keys::backdrop { background: rgb(0 0 0 / .4); }
+  .keys dl { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1.25rem; margin: 0 0 1.25rem; }
+  .keys dt { font-weight: 600; }
+  .keys dd { margin: 0; }
 
   /* An article */
   .article h1 { margin-bottom: .5rem; }

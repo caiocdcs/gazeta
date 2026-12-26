@@ -2,6 +2,20 @@
 
 An edition is a list of panels. There are three ways to add one.
 
+Before that, see whether one of the built-in types already does it. `gazeta.example.toml` has the settings of each:
+
+| `type` | Shows |
+|---|---|
+| `news` | new articles from your feed reader, with top stories when there is an AI |
+| `calendar` | what is on today, from iCalendar addresses |
+| `weather` | today's forecast |
+| `history` | what happened on this day in other years |
+| `wikipedia` | the article or the picture of the day |
+| `feed` | the newest entries of an RSS or Atom feed |
+| `archive` | an old article from your feed reader, unread or saved |
+| `prompt` | what the AI answers to a prompt, new every day |
+| `http` | JSON from an address, see below |
+
 ## 1. Push it
 
 Send JSON from any program. No settings are needed: an unknown id shows up at the end of the day's edition.

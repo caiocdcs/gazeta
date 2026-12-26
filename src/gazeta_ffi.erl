@@ -1,5 +1,5 @@
 -module(gazeta_ffi).
--export([download/5, once/2, pbkdf2/3, resolve/1, run_program/4]).
+-export([download/5, escape_ampersands/1, once/2, parse_xml/1, pbkdf2/3, resolve/1, run_program/4]).
 
 %% Runs Make the first time Key is asked for and keeps the result for as
 %% long as the program runs.
@@ -15,6 +15,51 @@ once(Key, Make) ->
 
 pbkdf2(Password, Salt, Iterations) ->
     crypto:pbkdf2_hmac(sha256, Password, Salt, Iterations, 32).
+
+%% The HTML parser drops every & that starts no entity: "Q&A" and the
+%% addresses of many links have one.
+escape_ampersands(Html) ->
+    Bare = "&(?!([a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#[xX][0-9a-fA-F]+);)",
+    re:replace(Html, Bare, "\\&amp;", [global, {return, binary}]).
+
+%% XML as nested {element, Name, Attributes, Children} and {text, Text}.
+%% Entities of its own are refused: a few lines of them can fill the memory
+%% or read files.
+parse_xml(Xml) ->
+    Options = [
+        {event_fun, fun xml_event/3},
+        {event_state, [{root, [], []}]},
+        disallow_entities,
+        skip_external_dtd
+    ],
+    try xmerl_sax_parser:stream(Xml, Options) of
+        {ok, [{root, [], Found}], _} ->
+            case [E || E = {element, _, _, _} <- Found] of
+                [Root | _] -> {ok, Root};
+                [] -> {error, nil}
+            end;
+        _ -> {error, nil}
+    catch
+        _:_ -> {error, nil}
+    end.
+
+xml_event({startElement, _, _, Name, Attributes}, _, Open) ->
+    Pairs = [{xml_name({P, N}), xml_text(V)} || {_, P, N, V} <- Attributes],
+    [{xml_name(Name), Pairs, []} | Open];
+xml_event({endElement, _, _, _}, _, [{Name, Attributes, Inside} | Open]) ->
+    xml_add({element, Name, Attributes, lists:reverse(Inside)}, Open);
+xml_event({characters, Text}, _, Open) ->
+    xml_add({text, xml_text(Text)}, Open);
+xml_event(_, _, Open) ->
+    Open.
+
+xml_add(Node, [{Name, Attributes, Inside} | Open]) ->
+    [{Name, Attributes, [Node | Inside]} | Open].
+
+xml_name({[], Name}) -> xml_text(Name);
+xml_name({Prefix, Name}) -> xml_text([Prefix, $:, Name]).
+
+xml_text(Text) -> unicode:characters_to_binary(Text).
 
 %% The IPv4 addresses of a host.
 resolve(Host) ->

@@ -20,4 +20,7 @@ All notable changes to this project are documented here. The format follows
 - AI, optional and with any OpenAI-compatible API: summaries, top stories told from several feeds, and `prompt` panels.
   Each task has its own prompt, model and server.
 - Whole articles fetched from their site when the feed has only a part.
+- Panels for your calendars (`calendar`), this day in other years (`history`), Wikipedia's article or picture of the day
+  (`wikipedia`), any RSS or Atom feed (`feed`) and an old article you never read (`archive`).
+- Keyboard shortcuts; press `?` to see them.
 - `source`, `group` and `links` on panel items.

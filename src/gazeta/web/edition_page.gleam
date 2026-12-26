@@ -194,7 +194,5 @@ fn day_link(date: Option(Date), label: String, rel: String) -> Element(a) {
 pub fn long_date(date: Date) -> String {
   calendar.day_of_week(date)
   |> string.inspect
-  |> string.append(", " <> int.to_string(date.day))
-  |> string.append(" " <> calendar.month_to_string(date.month))
-  |> string.append(" " <> int.to_string(date.year))
+  |> string.append(", " <> clock.date_text(date))
 }

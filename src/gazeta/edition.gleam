@@ -112,7 +112,14 @@ pub fn describe(problems: List(settings.Problem)) -> String {
 }
 
 pub fn job(database: String, config: Config, id: String, date: Date) -> Job {
-  Job(id:, date:, timezone: config.general.timezone, database:, ai: config.ai)
+  Job(
+    id:,
+    date:,
+    timezone: config.general.timezone,
+    database:,
+    ai: config.ai,
+    reader: option.map(config.reader, fn(reader) { reader.account }),
+  )
 }
 
 /// Stores what a panel gave. A failure keeps the day's last good answer.
@@ -254,13 +261,22 @@ pub fn place(id: String, panel: Panel, width: config.Width) -> Placed {
   let is_wide = case width, panel.display {
     config.Wide, _ -> True
     config.Narrow, _ -> False
-    config.Automatic, panel.Listed
-    | config.Automatic, panel.Cards
-    | config.Automatic, panel.Rows
-    -> True
+    config.Automatic, panel.Listed -> !is_short(panel.items)
+    config.Automatic, panel.Cards | config.Automatic, panel.Rows -> True
     config.Automatic, _ -> False
   }
   Placed(id:, panel:, is_wide:)
+}
+
+/// A few entries with little to read, such as the appointments of a day.
+fn is_short(items: List(panel.Item)) -> Bool {
+  list.length(items) <= 6
+  && list.all(items, fn(item) {
+    item.group == None
+    && item.links == []
+    && !item.lead
+    && string.length(option.unwrap(item.text, "")) <= 60
+  })
 }
 
 pub fn is_shown(panel: PanelConfig, date: Date) -> Bool {

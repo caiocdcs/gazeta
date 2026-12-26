@@ -98,6 +98,43 @@ public_url = "http://localhost:8000"
 # type = "news"
 # excerpt_length = 280
 
+# What is on today. Google, Nextcloud, iCloud and most others give a secret
+# iCalendar (.ics) address for each calendar.
+# [settings.panels.calendar]
+# type = "calendar"
+# urls = "https://cloud.example.org/work.ics, https://cloud.example.org/home.ics"
+#                                # better: GAZETA_SETTINGS__PANELS__CALENDAR__URLS
+# days_ahead = 0                 # days shown after today
+
+# What happened on this day in other years.
+# [settings.panels.history]
+# type = "history"
+# source = "wikipedia"           # or "kagi": Kagi News, in English; Wikipedia fills in when it fails
+# max_items = 5
+# language = "en"                # which Wikipedia
+# wikipedia_url = "https://en.wikipedia.org/api/rest_v1/feed"
+# kagi_url = "https://news.kagi.com/onthisday.json"
+
+# Wikipedia's article or picture of the day.
+# [settings.panels.wikipedia]
+# type = "wikipedia"
+# show = "article"               # or "picture"
+# language = "en"
+# wikipedia_url = "https://en.wikipedia.org/api/rest_v1/feed"
+
+# The newest entries of any RSS or Atom feed, without a feed reader.
+# [settings.panels.releases]
+# type = "feed"
+# url = "https://gleam.run/feed.xml"
+# max_items = 5
+# excerpt_length = 0             # characters shown of each entry; 0 is only titles
+
+# One old article from the feed reader, another every day.
+# [settings.panels.archive]
+# type = "archive"
+# from = "unread"                # or "saved"
+# min_age_days = 30
+
 # What the AI answers to a prompt. It sees its earlier answers, to say
 # something new every day.
 # [settings.panels.word]

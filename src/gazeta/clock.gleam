@@ -28,6 +28,45 @@ pub fn at(moment: Timestamp, zone: String) -> Now {
   Now(date:, minutes: time.hours * 60 + time.minutes)
 }
 
+/// The moment it is `minutes` past midnight on `date` in `zone`. A time
+/// that daylight saving skips counts as if it did not.
+pub fn moment(
+  date: Date,
+  minutes: Int,
+  zone: String,
+) -> Result(Timestamp, Nil) {
+  let time = calendar.TimeOfDay(minutes / 60, minutes % 60, 0, 0)
+  use found <- result.map(
+    tzcalendar.from_calendar(date, time, zone, zone_data())
+    |> result.replace_error(Nil),
+  )
+  case found {
+    [moment, ..] -> moment
+    [] -> timestamp.from_calendar(date, time, calendar.utc_offset)
+  }
+}
+
+/// Days since 1970, to count with.
+pub fn day_number(date: Date) -> Int {
+  let midnight = calendar.TimeOfDay(0, 0, 0, 0)
+  let moment = timestamp.from_calendar(date, midnight, calendar.utc_offset)
+  timestamp.to_unix_seconds_and_nanoseconds(moment).0 / 86_400
+}
+
+pub fn from_day_number(day: Int) -> Date {
+  let moment = timestamp.from_unix_seconds(day * 86_400)
+  timestamp.to_calendar(moment, calendar.utc_offset).0
+}
+
+/// "24 December 2026"
+pub fn date_text(date: Date) -> String {
+  int.to_string(date.day)
+  <> " "
+  <> calendar.month_to_string(date.month)
+  <> " "
+  <> int.to_string(date.year)
+}
+
 pub fn is_zone(name: String) -> Bool {
   database.get_zone_parameters(timestamp.system_time(), name, zone_data())
   |> result.is_ok

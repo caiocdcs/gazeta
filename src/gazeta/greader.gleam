@@ -134,6 +134,16 @@ pub fn ids(
   stream: Stream,
   since since: Option(Int),
 ) -> Result(List(String), String) {
+  ids_between(session, stream, since:, until: None)
+}
+
+/// Not every server knows about `until`.
+pub fn ids_between(
+  session: Session,
+  stream: Stream,
+  since since: Option(Int),
+  until until: Option(Int),
+) -> Result(List(String), String) {
   let query = case stream {
     All -> [#("s", "user/-/state/com.google/reading-list")]
     Unread -> [
@@ -144,6 +154,10 @@ pub fn ids(
   }
   let query = case since {
     option.Some(time) -> [#("ot", int.to_string(time)), ..query]
+    None -> query
+  }
+  let query = case until {
+    option.Some(time) -> [#("nt", int.to_string(time)), ..query]
     None -> query
   }
   ids_loop(session, [#("n", int.to_string(page_size)), ..query], None, [], 1)

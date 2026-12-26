@@ -24,7 +24,7 @@ pub fn clean(html: String, base: Option(String)) -> List(Node) {
   let base =
     option.to_result(base, Nil) |> result.try(uri.parse) |> option.from_result
   let start = Builder(stack: [], done: [], skipping: 0)
-  htmgrrrl.sax(html, start, fn(builder, _line, event) {
+  htmgrrrl.sax(escape_ampersands(html), start, fn(builder, _line, event) {
     case event {
       StartElement(local_name:, attributes:, ..) ->
         open(builder, local_name, attributes, base)
@@ -36,6 +36,9 @@ pub fn clean(html: String, base: Option(String)) -> List(Node) {
   |> result.map(finish)
   |> result.unwrap([])
 }
+
+@external(erlang, "gazeta_ffi", "escape_ampersands")
+fn escape_ampersands(html: String) -> String
 
 /// The words alone, for excerpts.
 pub fn to_text(nodes: List(Node)) -> String {
@@ -62,6 +65,20 @@ fn raw_text(nodes: List(Node)) -> String {
     }
   })
   |> string.concat
+}
+
+/// Where its links lead, in order.
+pub fn links(nodes: List(Node)) -> List(String) {
+  list.flat_map(nodes, fn(node) {
+    case node {
+      Text(_) -> []
+      Element(attributes:, children:, ..) ->
+        case list.key_find(attributes, "href") {
+          Ok(url) -> [url, ..links(children)]
+          Error(Nil) -> links(children)
+        }
+    }
+  })
 }
 
 /// The start of a text, cut between words.
