@@ -18,7 +18,6 @@
   },
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
-  "gitAuthor": "Caio Silva <caio@cdcs.dev>",
   "labels": [
     "renovate"
   ],
