@@ -4,7 +4,7 @@
 import gazeta/ai.{type Ai}
 import gazeta/panel.{type Item, type Job, type Panel, type PanelType, Item}
 import gazeta/past
-import gazeta/settings.{type Spec}
+import gazeta/settings.{type Kind, type Spec}
 import gazeta/together
 import gleam/dynamic/decode
 import gleam/list
@@ -33,7 +33,7 @@ pub fn panel_type() -> PanelType {
 fn spec() -> Spec(Source) {
   use languages <- settings.required(
     "languages",
-    settings.texts(),
+    languages(),
     "The languages, such as: Spanish, Italian",
   )
   use explain_in <- settings.default(
@@ -51,11 +51,19 @@ fn spec() -> Spec(Source) {
   settings.done(Source(languages:, explain_in:, request:))
 }
 
+fn languages() -> Kind(List(String)) {
+  use languages <- settings.refine(settings.texts(), [])
+  case languages {
+    [] -> Error("must name at least one language")
+    _ -> Ok(list.unique(languages))
+  }
+}
+
 fn collect(source: Source, job: Job) -> Result(Panel, String) {
   use ai <- result.try(option.to_result(job.ai, "no AI is set up"))
   use earlier <- result.try(past.items(job, memory))
   use words <- result.map(
-    list.map(list.unique(source.languages), fn(language) {
+    list.map(source.languages, fn(language) {
       fn() { word(ai, source, language, earlier) }
     })
     |> together.run_some(ai.max_parallel, timeout_ms)

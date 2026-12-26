@@ -4,10 +4,12 @@ import gazeta/ai.{type Ai}
 import gazeta/article.{type Article}
 import gazeta/db
 import gazeta/enrich
+import gazeta/together
 import gazeta/web.{type Context}
 import gazeta/web/article_page.{type Action, type Controls, Controls}
 import gazeta/web/live/following
 import gleam/erlang/process
+import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import lustre
@@ -80,14 +82,22 @@ pub fn update(model: Model, message: Message) -> #(Model, Effect(Message)) {
   }
 }
 
-/// Takes a while, so it has its own process and the page stays alive.
+/// Takes a while, so it has its own process and the page stays alive. It goes
+/// on when the page is closed: the summary is stored.
 fn sum_up(ctx: Context, ai: Ai, article: Article) -> Effect(Message) {
   use dispatch <- effect.from
   process.spawn_unlinked(fn() {
     let done = {
       use Nil <- result.try(
-        enrich.summarise(ctx.database, ai, article)
-        |> result.map_error(ai.describe),
+        // So that a crash is an answer too, and the button comes back.
+        together.run(
+          [fn() { enrich.summarise(ctx.database, ai, article) }],
+          enrich.summary_timeout_ms,
+        )
+        |> list.try_each(fn(outcome) {
+          use summarised <- result.try(outcome)
+          result.map_error(summarised, ai.describe)
+        }),
       )
       db.with(ctx.database, article.find(_, article.id))
       |> result.map_error(fn(error) { "database: " <> error.message })

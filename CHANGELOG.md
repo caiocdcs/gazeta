@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-26
+
+### Fixed
+
+- Work that is given up on ends completely: requests a panel had started no longer go on without it.
+- "Sum up" always comes back with an answer, also when it crashes.
+- A `words` panel without languages is a problem in its settings, not an empty panel.
+
 ## [0.0.3] - 2026-12-26
 
 ### Added

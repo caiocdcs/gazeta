@@ -116,11 +116,11 @@ pub fn lay_out(
     |> list.map(fn(article) { article.id })
     |> set.from_list
   let rest = list.filter(brief, fn(article) { !set.contains(told, article.id) })
-  let featured = by_category(together_by_feed(featured), feeds)
+  let sections = by_category(together_by_feed(featured), feeds)
   let featured =
-    list.flat_map(featured, fn(entry) {
-      let #(category, articles) = entry
-      let group = case stories, featured {
+    list.flat_map(sections, fn(section) {
+      let #(category, articles) = section
+      let group = case stories, sections {
         // Only worth a heading when something comes before.
         [], [_] -> None
         _, [_] -> Some("Worth reading")
@@ -130,9 +130,10 @@ pub fn lay_out(
       Item(..featured_item(article, excerpt_length), group:)
     })
   let rest =
-    list.flat_map(by_category(rest, feeds), fn(entry) {
-      use article <- list.map(entry.1)
-      Item(..line(article), group: Some(entry.0))
+    list.flat_map(by_category(rest, feeds), fn(section) {
+      let #(category, articles) = section
+      use article <- list.map(articles)
+      Item(..line(article), group: Some(category))
     })
   let items = case
     list.flatten([list.index_map(stories, story_item), featured, rest])

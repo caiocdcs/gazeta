@@ -25,7 +25,7 @@ const pages_at_once = 3
 
 const page_timeout_ms = 150_000
 
-const summary_timeout_ms = 400_000
+pub const summary_timeout_ms = 400_000
 
 const summary_input_length = 16_000
 

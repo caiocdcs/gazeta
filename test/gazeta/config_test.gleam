@@ -76,6 +76,8 @@ pub fn bad_settings_are_named_test() {
     == ["settings.publish_at: must be a time such as 06:30"]
   let assert ["settings.panels.a.type: must be one of push, " <> _] =
     problems("[settings.panels.a]\ntype = \"wether\"", [])
+  assert problems("[settings.panels.a]\ntype = \"words\"\nlanguages = []", [])
+    == ["settings.panels.a.languages: must name at least one language"]
   assert problems("[settings.panels.a]\ntype = \"http\"\nurl = \"ftp://x\"", [])
     == [
       "settings.panels.a.url: must be an http:// or https:// address",

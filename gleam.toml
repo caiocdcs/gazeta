@@ -1,5 +1,5 @@
 name = "gazeta"
-version = "0.0.3"
+version = "0.0.4"
 description = "A self-hosted daily newspaper made of panels"
 licences = ["GPL-3.0-or-later"]
 
