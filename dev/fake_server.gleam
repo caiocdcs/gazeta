@@ -5,6 +5,7 @@ import gleam/bit_array
 import gleam/bytes_tree
 import gleam/dynamic/decode
 import gleam/erlang/process.{type Subject}
+import gleam/float
 import gleam/http/request
 import gleam/http/response
 import gleam/int
@@ -15,6 +16,7 @@ import gleam/otp/actor
 import gleam/result
 import gleam/set.{type Set}
 import gleam/string
+import gleam/time/calendar
 import gleam/time/timestamp
 import gleam/uri
 import mist
@@ -101,6 +103,7 @@ fn handle(req: request.Request(mist.Connection), marks: Subject(Message)) {
     ["forecast"] -> answer(200, forecast)
     ["panel"] -> answer(200, panel)
     ["feed.xml"] -> answer(200, rss)
+    ["releases", name] -> releases(name)
     ["calendar.ics"] -> answer(200, agenda)
     ["dictionary", "w", "index.php"] -> dictionary(req)
     ["wikipedia", "featured", _, _, _] -> answer(200, wikipedia_day)
@@ -124,6 +127,52 @@ fn handle(req: request.Request(mist.Connection), marks: Subject(Message)) {
 fn answer(status: Int, body: String) {
   response.new(status)
   |> response.set_body(mist.Bytes(bytes_tree.from_string(body)))
+}
+
+/// Release feeds as GitHub and Forgejo write them, always with news.
+fn releases(name: String) {
+  let ago = fn(days) {
+    let now = timestamp.system_time() |> timestamp.to_unix_seconds
+    float.truncate(now) - days * 86_400
+    |> timestamp.from_unix_seconds
+    |> timestamp.to_rfc3339(calendar.utc_offset)
+  }
+  let atom = fn(title, entries) {
+    let entries =
+      list.map(entries, fn(entry) {
+        let #(version, updated) = entry
+        "<entry><title>"
+        <> version
+        <> "</title><link rel=\"alternate\" href=\"https://forge.example/"
+        <> version
+        <> "\"/>"
+        <> updated
+        <> "</entry>"
+      })
+    "<feed xmlns=\"http://www.w3.org/2005/Atom\"><title>"
+    <> title
+    <> "</title>"
+    <> string.concat(entries)
+    <> "</feed>"
+  }
+  let updated = fn(days) { "<updated>" <> ago(days) <> "</updated>" }
+  case name {
+    "lighthouse.atom" ->
+      answer(
+        200,
+        atom("Release notes from lighthouse", [
+          #("v2.1.0", updated(2)),
+          #("v2.0.1", updated(5)),
+          #("v2.0.0", updated(40)),
+        ]),
+      )
+    "tides.atom" ->
+      answer(200, atom("Releases for port/tides", [#("v0.9", updated(1))]))
+    "quiet.atom" ->
+      answer(200, atom("quiet releases", [#("v1.0", updated(300))]))
+    "undated.atom" -> answer(200, atom("Undated", [#("v1.0", "")]))
+    _ -> answer(404, "")
+  }
 }
 
 // --- The feed reader --------------------------------------------------------

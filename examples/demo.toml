@@ -4,7 +4,7 @@ data_dir = "build/demo"
 
 [settings]
 publish_at = "00:00"
-layout = ["weather", "calendar", "word", "news", "history", "wikipedia", "archive", "harbour", "status"]
+layout = ["weather", "calendar", "word", "news", "history", "wikipedia", "archive", "harbour", "releases", "status"]
 api_key = "demo-key-for-local-use-only"
 
 [settings.reader]
@@ -57,6 +57,10 @@ type = "archive"
 [settings.panels.harbour]
 type = "feed"
 url = "http://127.0.0.1:8001/feed.xml"
+
+[settings.panels.releases]
+type = "releases"
+urls = ["http://127.0.0.1:8001/releases/lighthouse.atom", "http://127.0.0.1:8001/releases/tides.atom"]
 
 [settings.panels.status]
 type = "http"

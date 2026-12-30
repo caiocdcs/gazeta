@@ -12,6 +12,7 @@ Before that, see whether one of the built-in types already does it. `gazeta.exam
 | `history` | what happened on this day in other years |
 | `wikipedia` | the article or the picture of the day |
 | `feed` | the newest entries of an RSS or Atom feed |
+| `releases` | new releases of the software you run, from their release feeds |
 | `archive` | an old article from your feed reader, unread or saved |
 | `prompt` | what the AI answers to a prompt, new every day |
 | `words` | a word a day in each language you are learning, from the AI and checked in Wiktionary |

@@ -296,6 +296,15 @@ pub fn texts() -> Kind(List(String)) {
   })
 }
 
+/// Several http(s) addresses.
+pub fn urls() -> Kind(List(String)) {
+  use urls <- refine(texts(), [])
+  case urls != [] && list.all(urls, is_http_url) {
+    True -> Ok(urls)
+    False -> Error("must be addresses that start with https:// or http://")
+  }
+}
+
 /// `06:30`, read as minutes since midnight.
 pub fn time_of_day() -> Kind(Int) {
   Kind(TimeInput, 0, fn(value) {

@@ -69,6 +69,64 @@ pub fn feed_test() {
     ]
 }
 
+fn releases(name: String, feeds: List(String), more: String) -> edition.State {
+  let urls =
+    list.map(feeds, fn(feed) { "\"@/releases/" <> feed <> ".atom\"" })
+    |> string.join(", ")
+  state(name, "type = \"releases\"\nurls = [" <> urls <> "]\n" <> more, today())
+}
+
+pub fn releases_test() {
+  let assert Fresh(panel) =
+    releases("releases", ["lighthouse", "nothing", "quiet", "tides"], "")
+  assert list.map(panel.items, fn(item) {
+      #(item.source, option.or(item.title, item.text), item.url, item.links)
+    })
+    == [
+      #(
+        Some("port/tides"),
+        Some("v0.9"),
+        Some("https://forge.example/v0.9"),
+        [],
+      ),
+      #(
+        Some("lighthouse"),
+        Some("v2.1.0"),
+        Some("https://forge.example/v2.1.0"),
+        [panel.Link("v2.0.1", "https://forge.example/v2.0.1")],
+      ),
+      #(None, Some("Could not read number 2 of the list."), None, []),
+    ]
+}
+
+pub fn a_release_says_when_it_came_out_test() {
+  let assert Fresh(panel) = releases("releases-date", ["tides"], "")
+  let assert [item] = panel.items
+  let yesterday = clock.from_day_number(clock.day_number(today()) - 1)
+  assert item.text == Some(clock.date_text(yesterday))
+}
+
+pub fn only_new_releases_count_test() {
+  let assert Fresh(panel) =
+    releases("releases-window", ["lighthouse", "quiet"], "within_days = 2")
+  let assert [item] = panel.items
+  assert item.title == Some("v2.1.0")
+  assert item.links == []
+
+  let assert Fresh(panel) = releases("releases-none", ["quiet"], "")
+  let assert [item] = panel.items
+  assert item.text == Some("No new releases.")
+}
+
+pub fn releases_that_cannot_be_read_test() {
+  assert releases("releases-down", ["nothing"], "")
+    == Failed("the server answered HTTP 404")
+  assert releases("releases-undated", ["undated"], "")
+    == Failed("the feed has no dates")
+  let problem = refused("type = \"releases\"\nurls = [\"ftp://a.example/key\"]")
+  assert !string.contains(problem, "key")
+}
+
 pub fn calendar_test() {
   let panel =
     made(

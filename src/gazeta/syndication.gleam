@@ -6,13 +6,19 @@ import gleam/list
 import gleam/option.{type Option}
 import gleam/result
 import gleam/string
+import gleam/time/timestamp.{type Timestamp}
 
 pub type Feed {
   Feed(title: String, entries: List(Entry))
 }
 
 pub type Entry {
-  Entry(title: String, url: Option(String), text: String)
+  Entry(
+    title: String,
+    url: Option(String),
+    text: String,
+    published: Option(Timestamp),
+  )
 }
 
 type Node {
@@ -57,7 +63,66 @@ fn entry(node: Node) -> Entry {
     title: plain(node, ["title"]),
     url: link(node) |> option.from_result,
     text: plain(node, ["description", "summary", "content:encoded", "content"]),
+    published: published(node) |> option.from_result,
   )
+}
+
+fn published(entry: Node) -> Result(Timestamp, Nil) {
+  use name <- list.find_map(["published", "pubDate", "dc:date", "updated"])
+  use found <- result.try(first(entry, name))
+  let text = string.trim(words(found))
+  timestamp.parse_rfc3339(text) |> result.lazy_or(fn() { parse_rfc822(text) })
+}
+
+/// `Wed, 23 Dec 2026 22:22:30 +0100`, as RSS writes dates. The weekday and the
+/// seconds may be left out.
+fn parse_rfc822(text: String) -> Result(Timestamp, Nil) {
+  let text = case string.split_once(text, ",") {
+    Ok(#(_weekday, rest)) -> rest
+    Error(Nil) -> text
+  }
+  case string.split(text, " ") |> list.filter(fn(part) { part != "" }) {
+    [day, month, year, time, zone] -> {
+      use month <- result.try(month_number(month))
+      use offset <- result.try(offset(zone))
+      let time = case string.length(time) {
+        5 -> time <> ":00"
+        _ -> time
+      }
+      let day = string.pad_start(day, to: 2, with: "0")
+      { year <> "-" <> month <> "-" <> day <> "T" <> time <> offset }
+      |> timestamp.parse_rfc3339
+    }
+    _ -> Error(Nil)
+  }
+}
+
+fn month_number(name: String) -> Result(String, Nil) {
+  case string.lowercase(name) {
+    "jan" -> Ok("01")
+    "feb" -> Ok("02")
+    "mar" -> Ok("03")
+    "apr" -> Ok("04")
+    "may" -> Ok("05")
+    "jun" -> Ok("06")
+    "jul" -> Ok("07")
+    "aug" -> Ok("08")
+    "sep" -> Ok("09")
+    "oct" -> Ok("10")
+    "nov" -> Ok("11")
+    "dec" -> Ok("12")
+    _ -> Error(Nil)
+  }
+}
+
+/// `+0100` as `+01:00`.
+fn offset(zone: String) -> Result(String, Nil) {
+  case zone, string.length(zone) {
+    "GMT", _ | "UTC", _ | "UT", _ | "Z", _ -> Ok("Z")
+    "+" <> _, 5 | "-" <> _, 5 ->
+      Ok(string.slice(zone, 0, 3) <> ":" <> string.slice(zone, 3, 2))
+    _, _ -> Error(Nil)
+  }
 }
 
 fn link(entry: Node) -> Result(String, Nil) {

@@ -134,11 +134,19 @@ public_url = "http://localhost:8000"
 # wikipedia_url = "https://en.wikipedia.org/api/rest_v1/feed"
 
 # The newest entries of any RSS or Atom feed, without a feed reader.
-# [settings.panels.releases]
+# [settings.panels.blog]
 # type = "feed"
 # url = "https://gleam.run/feed.xml"
 # max_items = 5
 # excerpt_length = 0             # characters shown of each entry; 0 is only titles
+
+# New releases of the software you run: one entry per project, newest first.
+# GitHub, GitLab, Forgejo and others have a feed for each project.
+# [settings.panels.releases]
+# type = "releases"
+# urls = ["https://github.com/gleam-lang/gleam/releases.atom",
+#         "https://codeberg.org/forgejo/forgejo/releases.rss"]
+# within_days = 7                # how long a release counts as new
 
 # One old article from the feed reader, another every day.
 # [settings.panels.archive]

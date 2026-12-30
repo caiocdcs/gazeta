@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - Today's edition names the panels that could not be made, with a link to the status page.
 - `keep_days` deletes editions and articles older than that, except saved articles. Without it everything stays.
+- A `releases` panel: new releases of the software you run, from the feeds of GitHub, GitLab, Forgejo and others.
 
 ## [0.1.1] - 2026-12-26
 

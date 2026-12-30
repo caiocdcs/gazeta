@@ -8,6 +8,7 @@ import gazeta/panel/history
 import gazeta/panel/http
 import gazeta/panel/news
 import gazeta/panel/prompt
+import gazeta/panel/releases
 import gazeta/panel/weather
 import gazeta/panel/wikipedia
 import gazeta/panel/words
@@ -22,6 +23,7 @@ pub fn all() -> List(PanelType) {
     http.panel_type(),
     news.panel_type(),
     prompt.panel_type(),
+    releases.panel_type(),
     weather.panel_type(),
     wikipedia.panel_type(),
     words.panel_type(),
