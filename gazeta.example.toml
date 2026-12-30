@@ -29,6 +29,8 @@ public_url = "http://localhost:8000"
 # publish_at = "06:30"           # when the day's edition is made
 # layout = []                    # panel ids in order; the others follow
 # api_key = "..."                # better: GAZETA_SETTINGS__API_KEY; 24+ characters
+# keep_days = 365                # forget older editions and articles, 90 at least; not
+#                                # set, everything stays. Saved articles always do
 
 # --- Feed reader ----------------------------------------------------------
 # Any server with the Google Reader API. It fetches the feeds; the news panel

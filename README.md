@@ -82,6 +82,10 @@ Data goes to `./data`.
 Everything is in the data folder. Copy the database with `sqlite3 gazeta.db ".backup copy.db"`; a plain copy of the file
 can miss the latest changes while Gazeta runs.
 
+Everything is kept unless you set `keep_days`. Then older editions, articles and images are deleted after each new
+edition, except saved articles. The file stops growing but doesn't shrink, and the `archive`, `prompt` and `words` panels
+only remember what is kept.
+
 ## Configure it
 
 `gazeta.example.toml` lists every setting. Later wins:

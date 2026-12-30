@@ -191,6 +191,8 @@ pub fn save(
   ]
   case result.try(outcome, panel.check) {
     Ok(panel) -> {
+      // Together, or its images could be forgotten before it is there.
+      use <- db.write_transaction(conn)
       use panel <- result.try(image.store(conn, panel))
       db.run(
         conn,
@@ -217,7 +219,9 @@ pub fn save(
 pub fn publish(conn: Connection, date: Date) -> Result(Nil, sqlight.Error) {
   db.run(
     conn,
-    "INSERT INTO editions (date) VALUES (?) ON CONFLICT (date) DO NOTHING",
+    "INSERT INTO editions (date, number)
+     VALUES (?, (SELECT coalesce(max(number), 0) + 1 FROM editions))
+     ON CONFLICT (date) DO NOTHING",
     [sqlight.text(calendar.to_rfc3339_full_date(date))],
   )
 }
@@ -462,7 +466,7 @@ pub fn neighbours(
 /// Which edition this is, counting from the first.
 pub fn number(conn: Connection, date: Date) -> Result(Int, sqlight.Error) {
   sqlight.query(
-    "SELECT count(*) FROM editions WHERE date <= ?",
+    "SELECT number FROM editions WHERE date = ?",
     on: conn,
     with: [sqlight.text(calendar.to_rfc3339_full_date(date))],
     expecting: decode.at([0], decode.int),

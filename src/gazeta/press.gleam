@@ -10,6 +10,7 @@ import gazeta/config.{type Boot, type Config}
 import gazeta/db
 import gazeta/edition
 import gazeta/enrich
+import gazeta/retention
 import gazeta/sync
 import gazeta/trouble
 import gleam/bool
@@ -246,7 +247,14 @@ fn make(state: State, work: Work) -> State {
     edition.make(state.database, work.config, work.now.date, state.tell)
   log(outcome)
   case outcome {
-    Ok(Nil) -> wisp.log_info("edition published")
+    Ok(Nil) -> {
+      wisp.log_info("edition published")
+      // Now, as the newest edition is there and carries the number on.
+      case work.config.general.keep_days {
+        Some(days) -> log(retention.prune(state.database, days, work.now.date))
+        None -> Nil
+      }
+    }
     Error(_) -> Nil
   }
   State(..state, last_made: Some(clock.monotonic_ms()))

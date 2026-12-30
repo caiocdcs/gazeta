@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - Today's edition names the panels that could not be made, with a link to the status page.
+- `keep_days` deletes editions and articles older than that, except saved articles. Without it everything stays.
 
 ## [0.1.1] - 2026-12-26
 

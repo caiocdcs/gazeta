@@ -75,6 +75,8 @@ pub type General {
     publish_at: Int,
     layout: List(String),
     api_key: Option(String),
+    /// Days until editions and articles are forgotten; never without it.
+    keep_days: Option(Int),
   )
 }
 
@@ -216,7 +218,19 @@ pub fn general_spec() -> Spec(General) {
     api_key(),
     "Lets programs push panels; the API is off without one",
   )
-  settings.done(General(title:, timezone:, publish_at:, layout:, api_key:))
+  use keep_days <- settings.optional(
+    "keep_days",
+    settings.at_least(90),
+    "Days to keep editions and articles, 90 or more; empty keeps them for good. Saved articles always stay",
+  )
+  settings.done(General(
+    title:,
+    timezone:,
+    publish_at:,
+    layout:,
+    api_key:,
+    keep_days:,
+  ))
 }
 
 pub fn appearance_spec(themes: List(String)) -> Spec(Appearance) {
