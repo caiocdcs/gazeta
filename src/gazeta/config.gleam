@@ -21,6 +21,7 @@ import gleam/dynamic/decode
 import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
+import gleam/pair
 import gleam/result
 import gleam/string
 import gleam/time/calendar.{type DayOfWeek}
@@ -484,22 +485,18 @@ fn describe_toml_error(error: tom.ParseError) -> String {
 /// What is wrong with the fixed settings. A missing one is not reported: the
 /// UI may still provide it, and the status page shows it.
 fn problems(fixed: Table, themes: List(String)) -> List(Problem) {
+  let sections = [
+    #("appearance", problems_of(appearance_spec(themes), _, [])),
+    #("reader", problems_of(reader_spec(), _, [])),
+    #("extract", problems_of(extract.spec(), _, [])),
+    #("ai", ai.problems),
+    #("notify", problems_of(ntfy.spec(), _, [])),
+  ]
   let general =
-    dict.drop(fixed, [
-      "panels",
-      "appearance",
-      "reader",
-      "extract",
-      "ai",
-      "notify",
-    ])
+    dict.drop(fixed, ["panels", ..list.map(sections, pair.first)])
     |> problems_of(general_spec(), _, ["settings"])
-  let appearance =
-    section(fixed, "appearance", problems_of(appearance_spec(themes), _, []))
-  let reader = section(fixed, "reader", problems_of(reader_spec(), _, []))
-  let extract = section(fixed, "extract", problems_of(extract.spec(), _, []))
-  let ai = section(fixed, "ai", ai.problems)
-  let notify = section(fixed, "notify", problems_of(ntfy.spec(), _, []))
+  let in_sections =
+    list.flat_map(sections, fn(entry) { section(fixed, entry.0, entry.1) })
   let panels = case dict.get(fixed, "panels") {
     Error(Nil) -> []
     Ok(Table(panels)) ->
@@ -516,7 +513,7 @@ fn problems(fixed: Table, themes: List(String)) -> List(Problem) {
       })
     Ok(_) -> [Problem(["settings", "panels"], Invalid("must be a table"))]
   }
-  list.flatten([general, appearance, reader, extract, ai, notify, panels])
+  list.flatten([general, in_sections, panels])
 }
 
 /// The problems of one table under `settings`.
