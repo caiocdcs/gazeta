@@ -109,7 +109,8 @@ pub fn only_what_nothing_needs_is_forgotten_test() {
       let assert Ok(Nil) = edition.publish(conn, old)
       edition.publish(conn, today)
     })
-  let assert Ok(Nil) = retention.prune(ctx.database, 90, today)
+  assert retention.prune(ctx.database, 90, today)
+    == Ok(retention.Pruned(editions: 1, articles: 1, images: 1))
   let assert Ok(Nil) =
     db.with(ctx.database, fn(conn) {
       assert !is_there(conn, "old")

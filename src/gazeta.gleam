@@ -2,6 +2,7 @@ import gazeta/activity
 import gazeta/config.{type Boot}
 import gazeta/db
 import gazeta/db/migrate
+import gazeta/log
 import gazeta/press
 import gazeta/rate_limit
 import gazeta/web
@@ -25,7 +26,7 @@ import wisp
 import wisp/wisp_mist
 
 pub fn main() -> Nil {
-  wisp.configure_logger()
+  log.start()
   case setup() {
     Error(problems) -> {
       io.println_error("gazeta can't start:")
@@ -44,6 +45,7 @@ pub fn main() -> Nil {
 /// request is accepted.
 fn setup() -> Result(#(Boot, String, String), List(String)) {
   use boot <- result.try(config.load())
+  wisp.set_logger_level(boot.log_level)
   use priv <- result.try(
     application.priv_directory("gazeta")
     |> result.replace_error(["the priv directory is missing"]),

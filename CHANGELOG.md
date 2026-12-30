@@ -11,6 +11,16 @@ All notable changes to this project are documented here. The format follows
 - Today's edition names the panels that could not be made, with a link to the status page.
 - `keep_days` deletes editions and articles older than that, except saved articles. Without it everything stays.
 - A `releases` panel: new releases of the software you run, from the feeds of GitHub, GitLab, Forgejo and others.
+- The log says why a panel, the sync, the AI or the notification failed, how an edition went, what `keep_days` deleted and
+  where failed sign-ins come from. `log_level` sets how much it says.
+
+### Changed
+
+- Requests for files and health checks are only logged at `debug`, and there are no colors outside a terminal.
+
+### Security
+
+- Crashes are logged without the data they were working on, which could hold passwords and keys.
 
 ## [0.1.1] - 2026-12-26
 

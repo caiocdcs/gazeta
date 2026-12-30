@@ -34,7 +34,8 @@ Gazeta: a self-hosted daily newspaper made of panels. Gleam on Erlang, SQLite, s
 - Make wrong states impossible to write down, such as `Fresh | Stale | Failed` rather than two optional fields.
 - A setting is described once, in a `Spec`. Don't special-case it in the form or the checks.
 - Panels carry data, never HTML. A failing panel never stops the edition.
-- Never log or show an address from the settings: it can hold a key.
+- Never log or show an address from the settings: it can hold a key. Crashes are logged through `log.gleam`, without data.
+- Log what changes, not every try: `trouble.log_change`.
 - A live part is a Lustre `Model`, `Message`, `init`, `update` and `view`; reading, writing and asking a model are effects.
   Write one only for what changes by itself or takes long. It shares its view with the plain page, whose forms must
   work without it.

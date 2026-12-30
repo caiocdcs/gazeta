@@ -8,6 +8,7 @@ import gazeta/clock
 import gazeta/db
 import gazeta/extract.{type Extract}
 import gazeta/greader
+import gazeta/log
 import gazeta/ntfy.{type Ntfy}
 import gazeta/panel.{type Collect}
 import gazeta/panel/registry
@@ -28,6 +29,7 @@ import gleam/time/calendar.{type DayOfWeek}
 import simplifile
 import sqlight.{type Connection}
 import tom
+import wisp
 
 /// What is read once, at startup.
 pub type Boot {
@@ -36,6 +38,7 @@ pub type Boot {
     data_dir: String,
     public_url: String,
     proxy: Option(Proxy),
+    log_level: wisp.LogLevel,
     /// Everything under `[settings]` in the file and the environment.
     fixed: Table,
   )
@@ -161,11 +164,24 @@ fn boot_spec(fixed: Table) -> Spec(Boot) {
     "IP addresses of the proxies whose header is trusted",
     "",
   )
+  use log_level <- settings.default(
+    "log_level",
+    settings.choice(#("info", wisp.InfoLevel), log.levels),
+    "The least important messages in the log",
+    "info",
+  )
   let proxy =
     option.map(proxy_header, fn(header) {
       Proxy(header: string.lowercase(header), addresses:)
     })
-  settings.done(Boot(listen:, data_dir:, public_url:, proxy:, fixed:))
+  settings.done(Boot(
+    listen:,
+    data_dir:,
+    public_url:,
+    proxy:,
+    log_level:,
+    fixed:,
+  ))
 }
 
 fn listen_address() -> settings.Kind(Listen) {

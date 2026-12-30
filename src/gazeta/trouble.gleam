@@ -4,9 +4,11 @@
 import gazeta/db
 import gleam/dynamic/decode
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/time/calendar.{type Date}
 import sqlight.{type Connection}
+import wisp
 
 pub type Trouble {
   Trouble(topic: Topic, day: Date, reason: String, tries: Int)
@@ -33,6 +35,8 @@ pub fn note(
   day: Date,
   outcome: Result(Nil, String),
 ) -> Result(Nil, sqlight.Error) {
+  use known <- result.try(reason(conn, topic))
+  log_change(name(topic), known, outcome)
   case outcome {
     Ok(Nil) ->
       db.run(conn, "DELETE FROM troubles WHERE topic = ?", [
@@ -52,6 +56,34 @@ pub fn note(
           sqlight.text(reason),
         ],
       )
+  }
+}
+
+fn reason(
+  conn: Connection,
+  topic: Topic,
+) -> Result(Option(String), sqlight.Error) {
+  sqlight.query(
+    "SELECT reason FROM troubles WHERE topic = ?",
+    on: conn,
+    with: [sqlight.text(name(topic))],
+    expecting: decode.at([0], decode.string),
+  )
+  |> result.map(fn(rows) { list.first(rows) |> option.from_result })
+}
+
+/// Logs what starts to fail, fails in another way or works again, but not
+/// every try in between.
+pub fn log_change(
+  what: String,
+  known: Option(String),
+  outcome: Result(a, String),
+) -> Nil {
+  case outcome, known {
+    Error(reason), Some(known) if reason == known -> Nil
+    Error(reason), _ -> wisp.log_warning(what <> " failed: " <> reason)
+    Ok(_), Some(_) -> wisp.log_info(what <> " works again")
+    Ok(_), None -> Nil
   }
 }
 

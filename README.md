@@ -100,6 +100,9 @@ Whatever the file or the environment sets is locked in the UI.
 Behind a proxy that signs people in, set `proxy_header` and `proxy_addresses` instead of using a password.
 Let it pass WebSockets, or pages only change when you reload them.
 
+The log says what fails and why, once, and when it works again. `log_level` sets how much it says. Failed sign-ins have
+the address of the connection; behind a proxy that is the proxy's, so don't ban by it there.
+
 ## Add a panel
 
 See [docs/panels.md](docs/panels.md).

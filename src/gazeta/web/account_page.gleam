@@ -70,6 +70,7 @@ pub fn login(
     http.Post -> {
       use #(username, password) <- credentials(req)
       use <- bool.lazy_guard(!rate_limit.allow(ctx.limiter, "login"), fn() {
+        wisp.log_warning("too many sign-ins, latest from " <> web.peer(req))
         login_form(config, ["Too many attempts. Wait a few minutes."])
         |> web.with_status(429)
       })
@@ -80,8 +81,11 @@ pub fn login(
       ))
       case right {
         True -> start_session(ctx, conn)
-        False ->
+        False -> {
+          // Not the name: people type their password there by mistake.
+          wisp.log_warning("failed sign-in from " <> web.peer(req))
           login_form(config, ["Wrong name or password"]) |> web.with_status(401)
+        }
       }
     }
     _ -> login_form(config, [])

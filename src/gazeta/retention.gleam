@@ -18,13 +18,18 @@ type Used {
   Used(articles: List(String), images: List(String))
 }
 
+/// How many of each are gone.
+pub type Pruned {
+  Pruned(editions: Int, articles: Int, images: Int)
+}
+
 /// Deletes editions from more than `keep_days` before `today`, then the
 /// articles and images that nothing needs any more.
 pub fn prune(
   database: String,
   keep_days: Int,
   today: Date,
-) -> Result(Nil, sqlight.Error) {
+) -> Result(Pruned, sqlight.Error) {
   let first_kept = clock.from_day_number(clock.day_number(today) - keep_days)
   let day = sqlight.text(calendar.to_rfc3339_full_date(first_kept))
   use conn <- db.with(database)
@@ -32,14 +37,14 @@ pub fn prune(
   use Nil <- result.try(
     db.run(conn, "DELETE FROM panels WHERE date < ?", [day]),
   )
-  use Nil <- result.try(
-    db.run(conn, "DELETE FROM editions WHERE date < ?", [day]),
+  use editions <- result.try(
+    delete(conn, "DELETE FROM editions WHERE date < ?", [day]),
   )
   use used <- result.try(used(conn))
-  use Nil <- result.try(
+  use articles <- result.try(
     // The archive panel takes in articles that are years old, so age alone
     // doesn't tell which ones are done with.
-    db.run(
+    delete(
       conn,
       "DELETE FROM articles
        WHERE received < ? AND NOT starred
@@ -49,11 +54,29 @@ pub fn prune(
       [sqlight.int(midnight(first_kept)), day, texts(used.articles)],
     ),
   )
-  db.run(
-    conn,
-    "DELETE FROM images WHERE hash NOT IN (SELECT value FROM json_each(?))",
-    [texts(used.images)],
+  use images <- result.map(
+    delete(
+      conn,
+      "DELETE FROM images WHERE hash NOT IN (SELECT value FROM json_each(?))",
+      [texts(used.images)],
+    ),
   )
+  Pruned(editions:, articles:, images:)
+}
+
+/// Runs a `DELETE` and counts what it took.
+fn delete(
+  conn: Connection,
+  sql: String,
+  arguments: List(sqlight.Value),
+) -> Result(Int, sqlight.Error) {
+  sqlight.query(
+    sql <> " RETURNING 1",
+    on: conn,
+    with: arguments,
+    expecting: decode.success(Nil),
+  )
+  |> result.map(list.length)
 }
 
 fn used(conn: Connection) -> Result(Used, sqlight.Error) {

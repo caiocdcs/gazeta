@@ -10,6 +10,7 @@ import gazeta/image
 import gazeta/panel.{type Job, type Panel, Job, Panel}
 import gazeta/settings
 import gazeta/together
+import gazeta/trouble
 import gleam/dynamic/decode
 import gleam/json
 import gleam/list
@@ -120,7 +121,10 @@ fn collect(
 ) -> Result(Nil, sqlight.Error) {
   let work = list.filter_map(panels, due(_, database, config, date))
   tell(activity.Began(activity.Making(list.map(work, pair.first))))
+  use before <- result.try(db.with(database, entries(_, date)))
   let store = fn(id, outcome) {
+    let outcome = result.try(outcome, panel.check)
+    trouble.log_change("panel " <> id, known_problem(before, id), outcome)
     use conn <- db.with(database)
     save(conn, date, id, outcome)
   }
@@ -141,6 +145,14 @@ fn collect(
       Error(reason) -> store(entry.0.0, Error(reason))
     }
   })
+}
+
+fn known_problem(entries: List(Entry), id: String) -> Option(String) {
+  case list.find(entries, fn(entry) { entry.id == id }) {
+    Ok(Entry(state: Failed(reason), ..))
+    | Ok(Entry(state: Stale(reason:, ..), ..)) -> Some(reason)
+    Ok(Entry(state: Fresh(_), ..)) | Error(Nil) -> None
+  }
 }
 
 /// The work a declared panel needs on `date`, if any. One whose settings are

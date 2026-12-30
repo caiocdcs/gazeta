@@ -1,10 +1,12 @@
 //// Request context and what every request goes through.
 
+import exception
 import gazeta/account
 import gazeta/activity
 import gazeta/clock
 import gazeta/config.{type Boot, type Config, Proxy}
 import gazeta/db
+import gazeta/log
 import gazeta/press
 import gazeta/rate_limit
 import gazeta/theme
@@ -15,6 +17,7 @@ import gleam/http
 import gleam/http/cookie
 import gleam/http/request
 import gleam/http/response
+import gleam/int
 import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
@@ -59,15 +62,53 @@ pub fn middleware(
     req
     |> wisp.set_max_body_size(max_body_size)
     |> wisp.set_max_files_size(0)
-  use <- wisp.log_request(req)
+  use <- log_request(req)
   use <- security_headers
-  use <- wisp.rescue_crashes
+  use <- rescue_crashes(req)
   use req <- wisp.handle_head(req)
   use <- wisp.serve_static(req, under: "/static/lustre", from: lustre_files())
   use <- wisp.serve_static(req, under: "/static", from: ctx.static_directory)
   use <- serve_themes(req, theme.folders(ctx.boot.data_dir))
   use <- refuse_other_sites(req)
   handle(req)
+}
+
+/// Files and health checks would bury the rest, so they only count when
+/// something is wrong with them.
+fn log_request(req: Request, handle: fn() -> Response) -> Response {
+  let res = handle()
+  let line =
+    int.to_string(res.status)
+    <> " "
+    <> string.uppercase(http.method_to_string(req.method))
+    <> " "
+    <> req.path
+  let is_routine = case wisp.path_segments(req) {
+    ["static", ..] | ["themes", ..] | ["health", ..] -> True
+    _ -> False
+  }
+  case res.status {
+    status if status >= 500 -> wisp.log_error(line)
+    status if status < 400 && is_routine -> wisp.log_debug(line)
+    _ -> wisp.log_info(line)
+  }
+  res
+}
+
+/// Not wisp's own, which logs everything a crash had at hand.
+fn rescue_crashes(req: Request, handle: fn() -> Response) -> Response {
+  case exception.rescue(handle) {
+    Ok(res) -> res
+    Error(crash) -> {
+      wisp.log_error(req.path <> " crashed: " <> log.describe_crash(crash))
+      wisp.internal_server_error()
+    }
+  }
+}
+
+/// Where the connection comes from: behind a proxy, that is the proxy.
+pub fn peer(req: request.Request(body)) -> String {
+  request.get_header(req, peer_header) |> result.unwrap("")
 }
 
 /// What connects a page to its live parts comes with Lustre.
@@ -280,8 +321,7 @@ pub fn require_owner(
 fn is_from_proxy(req: request.Request(body), proxy: config.Proxy) -> Bool {
   let Proxy(header:, addresses:) = proxy
   let named = request.get_header(req, header) |> result.unwrap("") != ""
-  let peer = request.get_header(req, peer_header) |> result.unwrap("")
-  named && list.contains(addresses, peer)
+  named && list.contains(addresses, peer(req))
 }
 
 pub fn set_session(res: Response, ctx: Context, token: String) -> Response {

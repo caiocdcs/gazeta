@@ -13,6 +13,9 @@ data_dir = "data"
 # Address people open in the browser.
 public_url = "http://localhost:8000"
 
+# The least important messages in the log: "debug", "info", "warning" or "error".
+log_level = "info"
+
 # Sign in at a reverse proxy instead of with a password: the header in which
 # it names the user, and the only addresses it is trusted from. The proxy must
 # remove this header from what clients send.

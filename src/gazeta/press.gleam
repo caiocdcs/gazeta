@@ -15,6 +15,7 @@ import gazeta/sync
 import gazeta/trouble
 import gleam/bool
 import gleam/erlang/process.{type Subject}
+import gleam/int
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/otp/actor
@@ -216,10 +217,15 @@ fn sync(state: State, config: Config) -> State {
     None -> state
     Some(reader) -> {
       state.tell(Began(Syncing))
+      let known = case db.with(state.database, sync.latest) {
+        Ok(latest) -> latest.error
+        Error(_) -> None
+      }
       let outcome = sync.run(state.database, reader.account)
+      trouble.log_change("sync", known, outcome)
       case outcome {
         Ok(Nil) -> log(enrich.run(state.database, config, state.tell))
-        Error(reason) -> wisp.log_warning("sync failed: " <> reason)
+        Error(_) -> Nil
       }
       let last =
         LastSync(at_ms: clock.monotonic_ms(), worked: result.is_ok(outcome))
@@ -243,21 +249,62 @@ pub fn is_sync_due(
 }
 
 fn make(state: State, work: Work) -> State {
-  let outcome =
-    edition.make(state.database, work.config, work.now.date, state.tell)
-  log(outcome)
+  let #(database, today) = #(state.database, work.now.date)
+  let started = clock.monotonic_ms()
+  let outcome = {
+    use Nil <- result.try(edition.make(database, work.config, today, state.tell))
+    db.with(database, edition.entries(_, today))
+  }
   case outcome {
-    Ok(Nil) -> {
-      wisp.log_info("edition published")
+    Ok(entries) -> {
+      let seconds = { clock.monotonic_ms() - started } / 1000
+      wisp.log_info(describe_made(entries, seconds))
       // Now, as the newest edition is there and carries the number on.
       case work.config.general.keep_days {
-        Some(days) -> log(retention.prune(state.database, days, work.now.date))
+        Some(days) ->
+          case retention.prune(database, days, today) {
+            Ok(pruned) -> log_pruned(pruned)
+            Error(error) -> log(Error(error))
+          }
         None -> Nil
       }
     }
-    Error(_) -> Nil
+    Error(error) -> log(Error(error))
   }
   State(..state, last_made: Some(clock.monotonic_ms()))
+}
+
+/// "edition published in 14 s, panels: 11, failed: 1"
+pub fn describe_made(entries: List(edition.Entry), seconds: Int) -> String {
+  let failed =
+    list.count(entries, fn(entry) {
+      case entry.state {
+        edition.Failed(_) | edition.Stale(..) -> True
+        edition.Fresh(_) -> False
+      }
+    })
+  "edition published in "
+  <> int.to_string(seconds)
+  <> " s, panels: "
+  <> int.to_string(list.length(entries))
+  <> ", failed: "
+  <> int.to_string(failed)
+}
+
+fn log_pruned(pruned: retention.Pruned) -> Nil {
+  let retention.Pruned(editions:, articles:, images:) = pruned
+  case editions + articles + images {
+    0 -> Nil
+    _ ->
+      wisp.log_info(
+        "deleted what is older than keep_days, editions: "
+        <> int.to_string(editions)
+        <> ", articles: "
+        <> int.to_string(articles)
+        <> ", images: "
+        <> int.to_string(images),
+      )
+  }
 }
 
 /// Says once that today's edition is out. When that fails, it is tried again
@@ -327,7 +374,7 @@ fn mend(state: State, work: Work) -> State {
     {
       [] -> Ok(Nil)
       ids -> {
-        wisp.log_info("trying again: " <> string.join(ids, ", "))
+        wisp.log_debug("trying again: " <> string.join(ids, ", "))
         edition.remake(database, config, today, ids, state.tell)
       }
     }
