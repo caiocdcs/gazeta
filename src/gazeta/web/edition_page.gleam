@@ -69,7 +69,15 @@ fn show(conn: Connection, config: Config, date: Date) -> Response {
             html.text("Nothing in this edition. "),
             html.a([attribute.href("/status")], [html.text("See why")]),
           ])
-        panels -> panels_view(panels)
+        panels ->
+          element.fragment([
+            panels_view(panels),
+            // The status page only knows about today.
+            case date == clock.now(config.general.timezone).date {
+              True -> missing_view(edition.missing(entries, config, date))
+              False -> element.none()
+            },
+          ])
       },
       finish_view(date, articles, unread),
       case after {
@@ -103,6 +111,17 @@ pub fn panels_view(panels: List(Placed)) -> Element(a) {
     [class("panels")],
     list.chunk(panels, fn(placed) { placed.is_wide }) |> list.flat_map(in_rows),
   )
+}
+
+fn missing_view(names: List(String)) -> Element(a) {
+  case names {
+    [] -> element.none()
+    _ ->
+      html.p([class("missing")], [
+        html.text("Missing today: " <> string.join(names, ", ") <> ". "),
+        html.a([attribute.href("/status")], [html.text("See why")]),
+      ])
+  }
 }
 
 /// Neighbouring narrow panels share a row.

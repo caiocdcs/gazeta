@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Today's edition names the panels that could not be made, with a link to the status page.
+
 ## [0.1.1] - 2026-12-26
 
 ### Added

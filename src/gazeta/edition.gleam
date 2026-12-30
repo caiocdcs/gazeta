@@ -294,6 +294,29 @@ pub fn arrange(
   |> list.map(fn(entry) { entry.1 })
 }
 
+/// What an edition should show but can't, by the title it was given or its
+/// id. The page says so: a panel that is silently gone looks like good news.
+pub fn missing(
+  entries: List(Entry),
+  config: Config,
+  date: Date,
+) -> List(String) {
+  let panels = config.panels(config)
+  list.filter_map(entries, fn(entry) {
+    case entry.state, list.key_find(panels, entry.id) {
+      Failed(_), Ok(Ok(declared)) ->
+        case is_shown(declared, date) {
+          True -> Ok(option.unwrap(declared.options.title, entry.id))
+          False -> Error(Nil)
+        }
+      Failed(_), Ok(Error(_)) -> Ok(entry.id)
+      // No longer declared.
+      Failed(_), Error(Nil) | Fresh(_), _ | Stale(..), _ -> Error(Nil)
+    }
+  })
+  |> list.sort(string.compare)
+}
+
 fn content(state: State) -> Result(Panel, Nil) {
   case state {
     Fresh(panel) | Stale(panel:, ..) -> Ok(panel)

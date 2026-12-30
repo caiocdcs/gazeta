@@ -4,7 +4,7 @@ import gazeta/config
 import gazeta/db
 import gazeta/edition
 import gazeta/panel
-import gazeta/support
+import gazeta/support.{as_owner, get, handle}
 import gazeta/together
 import gleam/erlang/process
 import gleam/int
@@ -14,6 +14,7 @@ import gleam/result
 import gleam/string
 import gleam/time/calendar.{Date, December, October}
 import gleam/time/timestamp
+import wisp/simulate
 
 const thursday = Date(2026, December, 24)
 
@@ -158,4 +159,51 @@ pub fn work_that_crashes_or_hangs_is_contained_test() {
   let leftover =
     process.new_selector() |> process.select_other(fn(message) { message })
   assert process.selector_receive(leftover, 50) == Error(Nil)
+}
+
+pub fn what_is_missing_is_said_today_test() {
+  let ctx =
+    support.context(
+      "missing",
+      "
+[settings.panels.backups]
+type = \"push\"
+title = \"Last night's backups\"
+[settings.panels.incomplete]
+type = \"weather\"
+[settings.panels.late]
+type = \"push\"
+[settings.panels.off]
+type = \"push\"
+enabled = false
+",
+    )
+  let session = support.sign_up(ctx)
+  let today = clock.now("UTC").date
+  let yesterday = clock.from_day_number(clock.day_number(today) - 1)
+  let assert Ok(good) = panel.from_json(fake_server.panel)
+  let assert Ok(Nil) =
+    db.with(ctx.database, fn(conn) {
+      use date <- list.try_each([yesterday, today])
+      use Nil <- result.try(edition.save(conn, date, "fine", Ok(good)))
+      use Nil <- result.try(edition.save(conn, date, "late", Ok(good)))
+      use Nil <- result.try(
+        list.try_each(["late", "backups", "incomplete", "off", "gone"], fn(id) {
+          edition.save(conn, date, id, Error("down"))
+        }),
+      )
+      edition.publish(conn, date)
+    })
+  let page = fn(path) {
+    handle(get(path) |> as_owner(session), ctx) |> simulate.read_body
+  }
+  let assert Ok(config) = db.with(ctx.database, config.current(ctx.boot, _))
+  let assert Ok(entries) = db.with(ctx.database, edition.entries(_, today))
+  assert edition.missing(entries, config, today)
+    == ["Last night's backups", "incomplete"]
+  assert string.contains(page("/"), "class=\"missing\"")
+  assert !string.contains(
+    page("/" <> calendar.to_rfc3339_full_date(yesterday)),
+    "class=\"missing\"",
+  )
 }
