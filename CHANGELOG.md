@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
+The database changes when this version first starts. Copy it before upgrading, as the README says under Backups.
+
 ### Added
 
 - Today's edition names the panels that could not be made, with a link to the status page.
@@ -17,6 +21,8 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - Requests for files and health checks are only logged at `debug`, and there are no colors outside a terminal.
+- Lines in the log start with the full name of their level, such as `ERROR` rather than `EROR`, and each event is one line.
+- Themes: `.missing` is new, the note that a panel could not be made today.
 
 ### Security
 
