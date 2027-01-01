@@ -10,17 +10,27 @@ RUN apk add --no-cache build-base
 COPY --from=gleam /bin/gleam /bin/gleam
 WORKDIR /src
 COPY gleam.toml manifest.toml ./
-RUN gleam deps download
+# Everything the build downloads, again only when gleam.toml or manifest.toml change. Exporting an
+# empty module also fetches the plugins packages compile with. The real export recompiles them all
+RUN gleam deps download && mkdir src && echo 'pub fn main() { Nil }' > src/gazeta.gleam \
+    && gleam export erlang-shipment \
+    && rm -r src build/erlang-shipment build/prod/erlang/gazeta
 COPY . .
-RUN gleam export erlang-shipment
+RUN --network=none REBAR_OFFLINE=1 gleam export erlang-shipment
+
+# Finds the article in a web page. Its own stage, so pip stays out of the image
+FROM erlang:28-alpine@sha256:f740493cce6e76826d4a5023810bf4b08bfc8ba9bc40accd546d80c6e782a194 AS trafilatura
+RUN apk add --no-cache python3 && python3 -m venv /opt/trafilatura
+COPY requirements.txt /
+RUN /opt/trafilatura/bin/pip install --no-cache-dir --only-binary :all: --require-hashes -r /requirements.txt \
+    && /opt/trafilatura/bin/pip uninstall --yes pip
 
 FROM erlang:28-alpine@sha256:f740493cce6e76826d4a5023810bf4b08bfc8ba9bc40accd546d80c6e782a194
-# Finds the article in a web page; same version as the flake's
+# Needs a shell: erl and entrypoint.sh are scripts
 RUN apk add --no-cache python3 \
-    && python3 -m venv /opt/trafilatura \
-    && /opt/trafilatura/bin/pip install --no-cache-dir trafilatura==2.4.0 \
     && ln -s /opt/trafilatura/bin/trafilatura /usr/local/bin/trafilatura \
     && install -d -o 1000 -g 1000 /data
+COPY --from=trafilatura /opt/trafilatura /opt/trafilatura
 WORKDIR /app
 COPY --from=build /src/build/erlang-shipment ./
 ENV GAZETA_DATA_DIR=/data HOME=/tmp LANG=C.UTF-8

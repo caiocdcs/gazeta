@@ -1,11 +1,7 @@
-build
-data
-.git
-.direnv
-.env
-result
-result-*
-compose*.yml
-gazeta.toml
-Dockerfile
-.dockerignore
+# Only these reach the build, so secrets and local files never do.
+*
+!gleam.toml
+!manifest.toml
+!requirements.txt
+!src
+!priv
