@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-01
+
+Gazeta itself has not changed.
+
+### Added
+
+- A `Dockerfile`, for building an image without Nix. `ghcr.io/caiocdcs/gazeta` is still built by the flake.
+
+### Security
+
+- `compose.example.yml` runs the container read-only, without capabilities or ways to gain more rights. For an existing
+  setup, copy `read_only`, `tmpfs`, `cap_drop` and `security_opt` into your `compose.yml`.
+
 ## [0.2.0] - 2026-12-30
 
 The database changes when this version first starts. Copy it before upgrading, as the README says under Backups.
