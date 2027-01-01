@@ -1,0 +1,11 @@
+build
+data
+.git
+.direnv
+.env
+result
+result-*
+compose*.yml
+gazeta.toml
+Dockerfile
+.dockerignore
